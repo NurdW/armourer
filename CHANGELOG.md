@@ -85,6 +85,9 @@ The request half: players ask, admins decide, and the server gets the map — wi
   per field (a quote or a semicolon is refused, because that is how a settings page becomes a
   console), and a cvar someone wrote by hand in the same file is left alone. The rest of the
   config is shown read-only with secrets reported as `set` / `not set`.
+- **Two more doctor checks.** The settings page and the in-game admin page write files into the
+  game mount; `arm doctor` now says so up front when those folders are missing or read-only,
+  instead of that surfacing as a permission error on a web form.
 - **Notes page.** Small notices with an audience — restart times, the rules, "bring your own
   mic". Anyone signed in can post; only admins can pin one or write it for admins only, and an
   admin-only note is filtered out of the query, so it never reaches a player's page even by

@@ -49,7 +49,8 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
   secret.
 - **Notes page** — small notices with an audience. Anyone signed in can post; only admins can
   pin one or write it for admins only, and admin-only notes are filtered out in the query.
-- **`arm doctor`** — fourteen checks that say what is wrong with an install and how to fix it.
+- **`arm doctor`** — sixteen checks that say what is wrong with an install and how to fix it,
+  including whether the folders the settings and admin pages write to are actually writable.
 - **Installer** — `deploy/install.sh` sets up the account, the sudoers rule, the config and
   the systemd unit, then runs the doctor. `--dry-run` shows every step first.
 - **Discord** — one line per event (server down, back up, someone restarted it, a new

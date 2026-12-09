@@ -317,3 +317,63 @@ fn a_broken_config_is_reported_by_name_not_by_crash() {
     let check = Check::bad("config", "config is missing `listen`");
     assert!(check.detail.contains("listen"));
 }
+
+#[test]
+fn a_game_dir_pointing_at_the_mount_root_is_caught_before_anything_is_copied_there() {
+    let config = config("");
+    // Nothing under it yet: a copy there would "succeed" and the server would never see a file.
+    let check = doctor::check_game_dir(&config);
+    assert!(!check.ok);
+    assert!(
+        check.detail.contains("serverfiles"),
+        "the fix names the folder to use: {}",
+        check.detail
+    );
+
+    std::fs::create_dir_all(config.game_dir.join("csgo")).unwrap();
+    assert!(doctor::check_game_dir(&config).ok);
+}
+
+#[test]
+fn the_pages_that_write_files_say_so_when_they_cannot() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let config = config("");
+    std::fs::create_dir_all(&config.game_dir).unwrap();
+    let checks = doctor::check_writable_by_pages(&config);
+
+    // The settings folder does not exist yet but could be created, so that is a pass.
+    let settings = checks
+        .iter()
+        .find(|check| check.name == "settings folder")
+        .unwrap();
+    assert!(
+        settings.ok,
+        "a folder that could be created is fine: {}",
+        settings.detail
+    );
+
+    // No SourceMod at all is a skip, not a fault.
+    let sourcemod = checks
+        .iter()
+        .find(|check| check.name == "sourcemod configs")
+        .unwrap();
+    assert!(
+        sourcemod.detail.contains("skipped"),
+        "no SourceMod is not a failure: {}",
+        sourcemod.detail
+    );
+
+    // Once it is there, a read-only configs folder is a failure: the admin page would fail
+    // with a permission error that looks like a bug in the form.
+    let configs = config.game_dir.join("csgo/addons/sourcemod/configs");
+    std::fs::create_dir_all(&configs).unwrap();
+    std::fs::set_permissions(&configs, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let checks = doctor::check_writable_by_pages(&config);
+    let sourcemod = checks
+        .iter()
+        .find(|check| check.name == "sourcemod configs")
+        .unwrap();
+    assert!(!sourcemod.ok, "read-only is caught: {}", sourcemod.detail);
+    std::fs::set_permissions(&configs, std::fs::Permissions::from_mode(0o755)).unwrap();
+}

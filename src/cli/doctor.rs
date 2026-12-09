@@ -112,6 +112,73 @@ pub fn check_game_dir(config: &Config) -> Check {
     )
 }
 
+/// Can the pages that write files actually write them?
+///
+/// The settings page writes `<mount>/config/server.custom.cfg` and the in-game admin page
+/// writes `csgo/addons/sourcemod/configs/admins.cfg`. Both fail with a permission error that
+/// looks like a web bug, so say it here instead.
+pub fn check_writable_by_pages(config: &Config) -> Vec<Check> {
+    use crate::mods::{inventory, sourcemod_admins};
+    let mut checks = Vec::new();
+
+    // The host config folder: it may not exist yet, in which case what matters is whether we
+    // could create it.
+    let host_config = inventory::host_config_dir(&config.game_dir);
+    let (what, detail) = if host_config.is_dir() {
+        (
+            std::fs::metadata(&host_config).is_ok_and(|meta| meta.permissions().readonly()),
+            format!("{} is read-only", host_config.display()),
+        )
+    } else {
+        let parent = host_config
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| config.game_dir.clone());
+        (
+            !parent.is_dir(),
+            format!(
+                "{} does not exist and {} is not a folder either, so the settings page cannot                  write there",
+                host_config.display(),
+                parent.display()
+            ),
+        )
+    };
+    checks.push(if what {
+        Check::bad(
+            "settings folder",
+            format!("{detail} — the settings page cannot save"),
+        )
+    } else {
+        Check::good("settings folder", host_config.display().to_string())
+    });
+
+    // SourceMod's configs folder. No SourceMod at all is a warning, not a failure: the page
+    // is simply not useful on that server yet.
+    let configs = sourcemod_admins::path(&config.game_dir)
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default();
+    checks.push(if configs.is_dir() {
+        if std::fs::metadata(&configs).is_ok_and(|meta| meta.permissions().readonly()) {
+            Check::bad(
+                "sourcemod configs",
+                format!("{} is read-only, so the admin list cannot be edited", configs.display()),
+            )
+        } else {
+            Check::good("sourcemod configs", configs.display().to_string())
+        }
+    } else {
+        Check::skip(
+            "sourcemod configs",
+            format!(
+                "{} is not there, so SourceMod is not installed yet and the in-game admin page has nothing to edit",
+                configs.display()
+            ),
+        )
+    });
+    checks
+}
+
 /// Can we actually tell systemd to start and stop the server? This is the sudoers rule being
 /// proven rather than assumed.
 pub fn check_control(config: &Config) -> Check {
@@ -456,7 +523,7 @@ pub async fn check_proxy(config: &Config) -> Check {
 /// Every check, in the order someone would fix them: config and disk first, then the server,
 /// then the outside world.
 pub async fn run(config: &Config, ping_notify: bool) -> Vec<Check> {
-    vec![
+    let mut checks = vec![
         check_writable("data dir", &config.data_dir),
         check_writable("state dir", &config.state_dir),
         check_game_dir(config),
@@ -472,7 +539,11 @@ pub async fn run(config: &Config, ping_notify: bool) -> Vec<Check> {
         check_rcon(config).await,
         check_discord(config, ping_notify).await,
         check_proxy(config).await,
-    ]
+    ];
+    // The pages that write files get their own checks, because a permission error on a web
+    // form looks like a bug in the form.
+    checks.splice(3..3, check_writable_by_pages(config));
+    checks
 }
 
 /// Plain-text output, one line per check.
