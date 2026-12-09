@@ -78,3 +78,24 @@ fn fill_random(bytes: &mut [u8]) {
         offset += take;
     }
 }
+
+/// A temporary password an admin can read out over Discord without misreading it: no
+/// look-alike characters, grouped so it survives being typed from a screenshot.
+///
+/// It is 80 bits of randomness, and it is meant to be changed — the person who receives it
+/// is told as much on the sign-in page.
+pub fn random_password() -> String {
+    const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+    let bytes = Uuid::new_v4().as_bytes().to_vec();
+    // uuid v4 is 122 bits of randomness, which is more than enough for 16 characters.
+    let body: String = bytes
+        .iter()
+        .take(16)
+        .map(|b| ALPHABET[(*b as usize) % ALPHABET.len()] as char)
+        .collect();
+    body.as_bytes()
+        .chunks(4)
+        .map(|chunk| String::from_utf8_lossy(chunk).to_string())
+        .collect::<Vec<_>>()
+        .join("-")
+}

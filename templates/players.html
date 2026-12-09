@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+{% block title %}Players — Armourer{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Players</h1>
+  {% if !up %}
+  <p class="muted">The server is not answering, so there is nobody to list.</p>
+  {% else %}
+  <p class="muted">On <span class="mono">{{ map }}</span> — {{ players.len() }} of
+    {{ max_players }} slots.</p>
+  {% if players.is_empty() %}
+  <p class="muted">Empty server.</p>
+  {% else %}
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Score</th><th>Here for</th><th>SteamID</th>{% if is_admin %}<th>Admin</th>{% endif %}</tr>
+    </thead>
+    <tbody>
+      {% for player in players %}
+      <tr>
+        <td>{{ player.name }}</td>
+        <td>{{ player.score }}</td>
+        <td>{{ player.seconds_on_server }}s</td>
+        <td class="mono muted">{% match player.steamid %}{% when Some with (id) %}{{ id }}{% when None %}—{% endmatch %}</td>
+        {% if is_admin %}
+        <td>
+          {% match player.steamid %}
+          {% when Some with (id) %}
+          <form method="post" action="/players" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="steamid" value="{{ id }}">
+            <input type="hidden" name="action" value="kick">
+            <button type="submit" class="warn small">Kick</button>
+          </form>
+          <form method="post" action="/players" class="inline"
+                onsubmit="return confirm('Ban {{ id }}? That lasts until an admin unban them.');">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="steamid" value="{{ id }}">
+            <input type="hidden" name="action" value="ban">
+            <button type="submit" class="bad small">Ban</button>
+          </form>
+          {% when None %}
+          <span class="muted">no SteamID from the server</span>
+          {% endmatch %}
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if is_admin %}
+  <p class="muted">Kick and ban go to the game server through rcon, so they need SourceMod's
+    <span class="mono">sm_kick</span> / <span class="mono">sm_ban</span> to be installed.
+    Bans are the game's, not this site's.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

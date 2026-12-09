@@ -136,12 +136,21 @@ impl Config {
             .ok_or_else(|| {
                 Error::config("base_url is required, e.g. base_url = \"https://arm.example.tld\"")
             })?;
+        let allow_insecure_http = raw.allow_insecure_http.unwrap_or(false);
         if base_url.scheme() != "https" {
-            return Err(Error::config(format!(
-                "base_url must start with https:// (got {}) — session cookies are always \
-                 marked Secure, so an http:// address would lock everyone out",
+            if !allow_insecure_http {
+                return Err(Error::config(format!(
+                    "base_url must start with https:// (got {}) — session cookies are always \
+                     marked Secure, so an http:// address would lock everyone out. Set \
+                     allow_insecure_http = true if you really mean plain HTTP.",
+                    base_url.scheme()
+                )));
+            }
+            warnings.push(format!(
+                "base_url is {} with allow_insecure_http set: cookies go out without the \
+                 Secure flag, so anyone on the same network can read them",
                 base_url.scheme()
-            )));
+            ));
         }
         if base_url.host_str().is_none_or(is_loopback_host) {
             return Err(Error::config(
@@ -153,10 +162,7 @@ impl Config {
             cert: PathBuf::from(t.cert),
             key: PathBuf::from(t.key),
         });
-        if listen.ip() != IpAddr::V4(Ipv4Addr::LOCALHOST)
-            && tls.is_none()
-            && !raw.allow_insecure_http.unwrap_or(false)
-        {
+        if listen.ip() != IpAddr::V4(Ipv4Addr::LOCALHOST) && tls.is_none() && !allow_insecure_http {
             return Err(Error::config(format!(
                 "listen is {listen} with no tls block: passwords would cross the network in \
                  clear text. Put Caddy in front and listen on 127.0.0.1, or set \
@@ -263,6 +269,29 @@ impl Config {
 
     /// The address to query the game server on: explicit config, else `CSGO_PORT` from the
     /// env file, else the usual 27015. Never a hardcoded constant in the query code.
+    /// Cookies get the `Secure` flag unless we are deliberately running plain HTTP — a test,
+    /// or a LAN with no certificate. Without the flag a cookie could be sent in the clear.
+    /// Where armourer's own database lives.
+    pub fn db_path(&self) -> std::path::PathBuf {
+        self.state_dir.join("armourer.db")
+    }
+
+    pub fn cookie_secure(&self) -> bool {
+        !self.allow_insecure_http
+    }
+
+    /// Should we believe `X-Forwarded-For` on a request that came from `peer`? Only if that
+    /// address is a proxy we named in `trusted_proxies`; otherwise the header is whatever a
+    /// passing stranger typed.
+    pub fn trusts_forwarding(&self, peer: Option<std::net::IpAddr>) -> bool {
+        let Some(peer) = peer else {
+            return false;
+        };
+        self.trusted_proxies
+            .iter()
+            .any(|net| net.addr() == peer || net.contains(&peer))
+    }
+
     pub fn resolve_game_addr(&self) -> SocketAddr {
         if let Some(addr) = self.game_addr {
             return addr;

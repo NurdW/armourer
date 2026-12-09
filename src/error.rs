@@ -24,6 +24,11 @@ pub enum Error {
     #[error("io error: {0}")]
     Io(#[from] std::io::Error),
 
+    /// Something we did not expect and cannot explain to the user beyond "try again and tell
+    /// an admin"; the detail goes to the log, not the browser.
+    #[error("something went wrong: {0}")]
+    Internal(String),
+
     #[error("{context}: {source}")]
     Context {
         context: String,

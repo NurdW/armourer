@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Armourer{% endblock %}</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/htmx.min.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/">Armourer</a>
+      {% match user %}
+      {% when Some with (u) %}
+      <nav>
+        <a href="/">Status</a>
+        <a href="/server">Server</a>
+        <a href="/logs">Logs</a>
+        <a href="/players">Players</a>
+        {% if is_admin %}<a href="/users">Users</a>{% endif %}
+      </nav>
+      <form method="post" action="/logout" class="signout">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="as-link">{{ u.display_name }} · sign out</button>
+      </form>
+      {% when None %}
+      <nav class="right"><a href="/login">Sign in</a></nav>
+      {% endmatch %}
+    </header>
+
+    <main>
+      {% match error %}
+      {% when Some with (message) %}<p class="notice bad">{{ message }}</p>{% when None %}{% endmatch %}
+      {% match flash %}
+      {% when Some with (message) %}<p class="notice good">{{ message }}</p>{% when None %}{% endmatch %}
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

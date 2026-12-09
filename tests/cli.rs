@@ -91,7 +91,7 @@ fn a_bad_config_file_is_refused_before_anything_runs() {
 #[test]
 fn an_unimplemented_command_says_so_and_exits_nonzero() {
     let out = Command::new(env!("CARGO_BIN_EXE_arm"))
-        .args(["-c", "deploy/armourer.toml.example", "invite"])
+        .args(["-c", "deploy/armourer.toml.example", "backup"])
         .output()
         .expect("arm should run");
     assert!(!out.status.success());

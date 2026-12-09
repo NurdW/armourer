@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block title %}Status — Armourer{% endblock %}
+{% block content %}
+<div id="status" hx-get="/partial/status" hx-trigger="every 5s" hx-swap="outerHTML">
+  {% include "partials/status.html" %}
+</div>
+
+<section class="card">
+  <h2>Recently</h2>
+  {% if actions.is_empty() %}
+  <p class="muted">Nothing has happened yet.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>When</th><th>Who</th><th>What</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for (actor, action, detail, when) in actions %}
+      <tr>
+        <td class="mono muted">{{ when }}</td>
+        <td>{{ actor }}</td>
+        <td class="mono">{{ action }}</td>
+        <td>{{ detail }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <p class="muted">Unit <span class="mono">{{ unit }}</span>. Everything here is what the
+    server said about itself a moment ago.</p>
+</section>
+{% endblock %}

@@ -3,10 +3,15 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
+use armourer::auth::{Role, invites, users};
 use armourer::config::Config;
+use armourer::db::Db;
 use armourer::error::Error;
 use armourer::game::control::Control;
 use armourer::game::poller;
+use armourer::game::poller::StatusCache;
+use armourer::web::{self, AppState, limiter::LoginAttempts};
+use std::sync::Arc;
 
 #[derive(Parser)]
 #[command(
@@ -100,11 +105,9 @@ fn main() -> ExitCode {
 }
 
 fn dispatch(cli: &Cli) -> armourer::error::Result<()> {
-    // These commands do not need a config file, so they work on a fresh box.
-    match &cli.command {
-        Command::Doctor => return not_built("doctor"),
-        Command::Migrate => return not_built("migrate"),
-        _ => {}
+    // `arm doctor` is meant to work before the config is finished, so it is handled here.
+    if matches!(cli.command, Command::Doctor) {
+        return not_built("doctor");
     }
 
     let config = Config::load(&cli.config)?;
@@ -113,14 +116,124 @@ fn dispatch(cli: &Cli) -> armourer::error::Result<()> {
     }
 
     match &cli.command {
-        Command::Serve => not_built("serve"),
+        Command::Serve => serve(config),
         Command::Status { json } => status(*json, &config),
-        Command::Invite { .. } => not_built("invite"),
-        Command::User { .. } => not_built("user"),
+        Command::Invite { days } => invite(&config, days.unwrap_or(config.invite_days)),
+        Command::User { action } => user(&config, action),
+        Command::Migrate => migrate(&config),
         Command::Apply { .. } => not_built("apply"),
         Command::Backup { .. } => not_built("backup"),
-        Command::Doctor | Command::Migrate => unreachable!("handled above"),
+        Command::Doctor => unreachable!("handled above"),
     }
+}
+
+/// Open the database and bring the schema up to date. Every command that touches the
+/// database does this first, so a fresh install cannot half-work.
+fn open_db(config: &Config) -> armourer::error::Result<Db> {
+    let db = Db::open(&config.db_path())?;
+    db.migrate()?;
+    Ok(db)
+}
+
+fn migrate(config: &Config) -> armourer::error::Result<()> {
+    open_db(config)?;
+    println!("database at {} is up to date", config.db_path().display());
+    Ok(())
+}
+
+fn serve(config: Config) -> armourer::error::Result<()> {
+    let config = Arc::new(config);
+    let db = Arc::new(open_db(&config)?);
+    let control = Arc::new(Control::from_config(&config)?);
+    let cache = StatusCache::new();
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| Error::Invalid(format!("cannot start the async runtime: {e}")))?;
+
+    runtime.block_on(async move {
+        // The poller runs beside the web server and keeps a cached answer, so a page load
+        // never waits on a UDP round trip to the game server.
+        tokio::spawn(poller::run(cache.clone(), config.clone(), control.clone()));
+        let state = AppState {
+            config,
+            db,
+            cache,
+            control,
+            attempts: Arc::new(LoginAttempts::default()),
+        };
+        web::serve(state).await
+    })
+}
+
+fn invite(config: &Config, days: u32) -> armourer::error::Result<()> {
+    let db = open_db(config)?;
+    let admin = users::list(&db)?
+        .into_iter()
+        .find(|user| user.role == Role::Admin && !user.disabled)
+        .ok_or_else(|| {
+            Error::invalid("there is no admin yet — make one with `arm user add <name> --admin`")
+        })?;
+    let invite = invites::create(&db, admin.id, days)?;
+    // The code is the only output on its own line, so `arm invite | xclip` works.
+    println!("{}", invite.code);
+    eprintln!("# one person, until {}", invite.expires_at);
+    Ok(())
+}
+
+fn user(config: &Config, action: &UserAction) -> armourer::error::Result<()> {
+    let db = open_db(config)?;
+    match action {
+        UserAction::Add { name, admin } => {
+            let password = prompt_twice()?;
+            let role = if *admin { Role::Admin } else { Role::Player };
+            let made = users::create(&db, name, name, &password, role)?;
+            println!(
+                "made {} ({}). They can sign in at the web page now.",
+                made.username,
+                role.as_str()
+            );
+            Ok(())
+        }
+        UserAction::Passwd { name } => {
+            let user = users::by_username(&db, name)?
+                .ok_or_else(|| Error::invalid(format!("there is no account called {name}")))?;
+            let password = prompt_twice()?;
+            users::set_password(&db, user.id, &password)?;
+            println!("password set for {name}; every browser signed in as them is now out.");
+            Ok(())
+        }
+        UserAction::List => {
+            let all = users::list(&db)?;
+            if all.is_empty() {
+                println!("no accounts yet — `arm user add <name> --admin` makes the first.");
+            }
+            for user in all {
+                println!(
+                    "{:<14} {:<24} {:<7}{}",
+                    user.username,
+                    user.display_name,
+                    user.role.as_str(),
+                    if user.disabled { " (disabled)" } else { "" }
+                );
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Ask twice, because a mistyped password that nobody can see is a nasty surprise later.
+fn prompt_twice() -> armourer::error::Result<String> {
+    let first = rpassword::prompt_password("password: ")
+        .map_err(|e| Error::Io(e).context("could not read the password"))?;
+    let second = rpassword::prompt_password("type it again: ")
+        .map_err(|e| Error::Io(e).context("could not read the password"))?;
+    if first != second {
+        return Err(Error::invalid(
+            "the two entries did not match — nothing was changed",
+        ));
+    }
+    Ok(first)
 }
 
 fn status(json: bool, config: &Config) -> armourer::error::Result<()> {

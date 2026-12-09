@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% block title %}Sign in — Armourer{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Sign in</h1>
+  <p class="muted">This is the server your friends play on. Accounts are made with an invite
+    code from an admin.</p>
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>Username
+      <input name="username" value="{{ username }}" autocomplete="username" required autofocus>
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit">Sign in</button>
+  </form>
+  <p class="muted">Got an invite code and no account yet?
+    <a href="/register">Set one up</a>.</p>
+</section>
+{% endblock %}

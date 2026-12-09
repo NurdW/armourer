@@ -1,0 +1,176 @@
+//! The web server: state, router and the middleware that decides who you are.
+
+pub mod audit;
+pub mod cookies;
+pub mod extract;
+pub mod html;
+pub mod limiter;
+pub mod pages;
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::{Path, Request, State};
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::Html;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+
+use crate::auth::sessions;
+use crate::config::Config;
+use crate::db::Db;
+use crate::game::control::Control;
+use crate::game::poller::StatusCache;
+use crate::web::extract::Authed;
+use crate::web::limiter::LoginAttempts;
+
+/// Everything a handler might need. Cheap to clone: it is all `Arc`s.
+#[derive(Clone)]
+pub struct AppState {
+    pub config: Arc<Config>,
+    pub db: Arc<Db>,
+    pub cache: StatusCache,
+    pub control: Arc<Control>,
+    pub attempts: Arc<LoginAttempts>,
+}
+
+/// Look up the session cookie once per request and hand the person to the handlers.
+///
+/// Deliberately not a `Session<T>` extractor: with the person already in the request
+/// extensions, a handler that wants them just asks for `Authed` and the compiler decides
+/// whether the page is protected.
+async fn attach_session(State(state): State<AppState>, mut req: Request, next: Next) -> Response {
+    if let Some(token) = extract::session_token(req.headers()) {
+        let session = sessions::lookup(&state.db, &token).ok().flatten();
+        if let Some(session) = session {
+            // An active browser is not logged out mid-match.
+            let _ = sessions::touch(&state.db, &token, state.config.session_hours);
+            req.extensions_mut().insert(Authed {
+                user: session.user,
+                csrf: session.csrf,
+                token,
+            });
+        }
+    }
+    next.run(req).await
+}
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/", get(pages::dashboard::index))
+        .route("/partial/status", get(pages::dashboard::status_partial))
+        .route(
+            "/login",
+            get(pages::auth::login_get).post(pages::auth::login_post),
+        )
+        .route(
+            "/register",
+            get(pages::auth::register_get).post(pages::auth::register_post),
+        )
+        .route("/logout", post(pages::auth::logout))
+        .route(
+            "/server",
+            get(pages::server::page).post(pages::server::control),
+        )
+        .route("/logs", get(pages::logs::page))
+        .route("/logs/stream", get(pages::logs::stream))
+        .route(
+            "/players",
+            get(pages::players::page).post(pages::players::action),
+        )
+        .route("/users", get(pages::users::page))
+        .route("/users/invite", post(pages::users::invite))
+        .route("/users/password", post(pages::users::password))
+        .route("/users/role", post(pages::users::role))
+        .route("/users/disable", post(pages::users::disable))
+        .route("/static/{*name}", get(static_asset))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            attach_session,
+        ))
+        .with_state(state)
+}
+
+/// Serve forever. Called by `arm serve`.
+pub async fn serve(state: AppState) -> crate::error::Result<()> {
+    let addr = state.config.listen;
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| {
+        crate::error::Error::Internal(format!(
+            "cannot listen on {addr}: {e} — is another armourer already running, or is the \
+             port taken?"
+        ))
+    })?;
+    tracing::info!(%addr, "armourer is listening");
+    axum::serve(listener, router(state))
+        .await
+        .map_err(|e| crate::error::Error::Internal(format!("web server stopped: {e}")))
+}
+
+/// How an error looks in a browser.
+///
+/// The rule: anything the user caused gets explained, anything we caused gets a shrug on
+/// screen and the real detail in the log. Error text we wrote is safe to show; a raw
+/// `rusqlite` message is not.
+impl IntoResponse for crate::error::Error {
+    fn into_response(self) -> Response {
+        use crate::error::Error;
+        match self {
+            Error::Invalid(message) => (
+                StatusCode::BAD_REQUEST,
+                Html(format!("<h1>Check that</h1><p>{message}</p>")),
+            )
+                .into_response(),
+            Error::Permission(message) => (
+                StatusCode::FORBIDDEN,
+                Html(format!("<h1>Not allowed</h1><p>{message}</p>")),
+            )
+                .into_response(),
+            other => {
+                tracing::error!(error = %other, "request failed");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Html(
+                        "<h1>Something broke on our side</h1><p>Try again in a moment. If it                          keeps happening, tell an admin what you were doing.</p>",
+                    ),
+                )
+                    .into_response()
+            }
+        }
+    }
+}
+
+/// The two static files, compiled into the binary.
+///
+/// There are exactly two of them and this removes a whole class of "the service cannot find
+/// its CSS" problems: no install path to configure, no working directory to get wrong.
+async fn static_asset(Path(name): Path<String>) -> impl IntoResponse {
+    let (body, content_type) = match name.as_str() {
+        "app.css" => (
+            include_str!("../../static/app.css"),
+            "text/css; charset=utf-8",
+        ),
+        "htmx.min.js" => (
+            include_str!("../../static/htmx.min.js"),
+            "text/javascript; charset=utf-8",
+        ),
+        _ => return (StatusCode::NOT_FOUND, "not found").into_response(),
+    };
+    (
+        StatusCode::OK,
+        [
+            (
+                header::CONTENT_TYPE,
+                HeaderValue::from_str(content_type).expect("static content type"),
+            ),
+            // Cached hard; the file changes when the binary does, and the binary changes on
+            // every upgrade.
+            (
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("public, max-age=86400"),
+            ),
+        ],
+        body.to_string(),
+    )
+        .into_response()
+}

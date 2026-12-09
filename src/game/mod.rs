@@ -2,6 +2,7 @@
 
 pub mod a2s;
 pub mod control;
+pub mod logs;
 pub mod poller;
 pub mod proc;
 pub mod rcon;

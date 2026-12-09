@@ -1,0 +1,46 @@
+<section class="card status {% if status.up %}up{% else %}down{% endif %}">
+  <div class="status-head">
+    <span class="dot {% if status.up %}up{% else %}down{% endif %}"></span>
+    <h1>{{ status.headline() }}</h1>
+    <span class="pill">{{ unit_state }}</span>
+  </div>
+  <p class="muted">
+    {% match status.problem %}
+    {% when Some with (why) %}{{ why }}
+    {% when None %}checked {{ status.checked_at }}
+    {% endmatch %}
+    {% match started_at %}{% when Some with (when) %} · up since {{ when }}{% when None %}{% endmatch %}
+  </p>
+
+  <dl class="facts">
+    <div><dt>Map</dt><dd>{{ status.map }}</dd></div>
+    <div><dt>Players</dt><dd>{{ status.player_count() }} / {{ status.max_players }}</dd></div>
+    {% match status.tickrate %}
+    {% when Some with (tick) %}<div><dt>Tickrate</dt><dd>{{ tick }}</dd></div>
+    {% when None %}<div><dt>Tickrate</dt><dd class="muted">unknown</dd></div>
+    {% endmatch %}
+    <div><dt>Load</dt><dd>{{ metrics.load1 }}</dd></div>
+    <div><dt>Memory free</dt><dd>{{ metrics.mem_available_mib }} MiB</dd></div>
+    <div><dt>Disk free</dt><dd>{{ metrics.disk_free_gib }} GiB</dd></div>
+    {% match metrics.game_rss_mib %}
+    {% when Some with (mib) %}<div><dt>Server memory</dt><dd>{{ mib }} MiB</dd></div>
+    {% when None %}{% endmatch %}
+  </dl>
+
+  {% if status.up && !status.players.is_empty() %}
+  <table>
+    <thead><tr><th>Name</th><th>Score</th><th>Here for</th></tr></thead>
+    <tbody>
+      {% for player in &status.players %}
+      <tr>
+        <td>{{ player.name }}</td>
+        <td>{{ player.score }}</td>
+        <td>{{ player.seconds_on_server }}s</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% elif status.up %}
+  <p class="muted">Nobody on the server right now.</p>
+  {% endif %}
+</section>

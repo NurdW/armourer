@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% block title %}Server — Armourer{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>The server</h1>
+  <p class="muted">Unit <span class="mono">{{ unit }}</span> · state
+    <span class="pill">{{ unit_state }}</span>
+    {% match started_at %}{% when Some with (when) %} · started {{ when }}{% when None %}{% endmatch %}
+  </p>
+  <p>These are the same three buttons an admin would use on the machine. The web server is not
+    root: it asks <span class="mono">sudo</span> to run exactly these, and nothing else.</p>
+
+  <div class="row">
+    <form method="post" action="/server">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="start">
+      <button type="submit" class="good">Start</button>
+    </form>
+    <form method="post" action="/server">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="restart">
+      <button type="submit" class="warn">Restart</button>
+    </form>
+    <form method="post" action="/server" onsubmit="return confirm('Stop the server? Everyone playing will be dropped.');">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="stop">
+      <button type="submit" class="bad">Stop</button>
+    </form>
+  </div>
+  <p class="muted">A restart takes about a minute before the server answers again.</p>
+</section>
+
+<section class="card">
+  <h2>Who did what</h2>
+  {% if actions.is_empty() %}
+  <p class="muted">No one has touched the server yet.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>When</th><th>Who</th><th>What</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for (actor, action, detail, when) in actions %}
+      <tr>
+        <td class="mono muted">{{ when }}</td>
+        <td>{{ actor }}</td>
+        <td class="mono">{{ action }}</td>
+        <td>{{ detail }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}

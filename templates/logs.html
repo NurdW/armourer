@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% block title %}Logs — Armourer{% endblock %}
+{% block content %}
+<section class="card wide">
+  <h1>Server log</h1>
+  <p class="muted">The last few hundred lines from <span class="mono">{{ unit }}</span>, and
+    new ones as they happen.</p>
+  <pre id="log" class="log">{% for line in &lines %}{{ line }}
+{% endfor %}</pre>
+</section>
+<script>
+  // Plain EventSource: it sends our cookie by itself and reconnects on its own if the
+  // connection drops, which is one less thing to break.
+  (function () {
+    const box = document.getElementById('log');
+    const source = new EventSource('/logs/stream');
+    source.onmessage = function (event) {
+      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+      box.textContent += event.data + '\n';
+      // Keep the box from growing without bound in a browser left open for a day.
+      const lines = box.textContent.split('\n');
+      if (lines.length > 2000) { box.textContent = lines.slice(-1500).join('\n'); }
+      if (atBottom) { box.scrollTop = box.scrollHeight; }
+    };
+    source.onerror = function () { box.classList.add('stale'); };
+    box.scrollTop = box.scrollHeight;
+  })();
+</script>
+{% endblock %}
