@@ -88,16 +88,35 @@ fn a_bad_config_file_is_refused_before_anything_runs() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("https"));
 }
 
+/// `arm apply` and `arm backup` used to print "not implemented yet". They do the real thing
+/// now, so the contract is the opposite: an empty queue and an empty snapshot list are
+/// successes with plain words, not errors.
 #[test]
-fn an_unimplemented_command_says_so_and_exits_nonzero() {
-    let out = Command::new(env!("CARGO_BIN_EXE_arm"))
-        .args(["-c", "deploy/armourer.toml.example", "backup"])
+fn apply_and_backup_do_the_thing_instead_of_apologising() {
+    let (_dir, config) = temp_config();
+    let apply = Command::new(env!("CARGO_BIN_EXE_arm"))
+        .args(["-c", config.to_str().unwrap(), "apply", "--dry-run"])
         .output()
-        .expect("arm should run");
-    assert!(!out.status.success());
-    let stderr = String::from_utf8_lossy(&out.stderr);
+        .unwrap();
     assert!(
-        stderr.contains("not implemented yet"),
-        "expected a clear not-implemented message, got: {stderr}"
+        apply.status.success(),
+        "an empty queue is not an error: {}",
+        String::from_utf8_lossy(&apply.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&apply.stdout).contains("nothing is waiting"),
+        "expected a plain empty-queue line, got: {}",
+        String::from_utf8_lossy(&apply.stdout)
+    );
+
+    let backup = Command::new(env!("CARGO_BIN_EXE_arm"))
+        .args(["-c", config.to_str().unwrap(), "backup", "--list"])
+        .output()
+        .unwrap();
+    assert!(backup.status.success());
+    assert!(
+        String::from_utf8_lossy(&backup.stdout).contains("no snapshots yet"),
+        "expected a plain empty-list line, got: {}",
+        String::from_utf8_lossy(&backup.stdout)
     );
 }

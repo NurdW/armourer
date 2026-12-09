@@ -56,17 +56,25 @@ enum Command {
         #[command(subcommand)]
         action: UserAction,
     },
-    /// Apply the staged queue of approved changes
+    /// Apply what is staged: the queue, or the request numbers you name
     Apply {
         /// Show what would happen and change nothing
         #[arg(long)]
         dry_run: bool,
+        /// Request numbers; with none, everything that is staged
+        ids: Vec<i64>,
     },
-    /// Make a backup now
+    /// Snapshot the config, plugins, maps and database
     Backup {
-        /// Label to remember it by
+        /// Label to remember it by; a named snapshot is never deleted by retention
         #[arg(long)]
         label: Option<String>,
+        /// How many automatic snapshots to keep
+        #[arg(long, default_value_t = 5)]
+        keep: usize,
+        /// List the snapshots instead of making one
+        #[arg(long)]
+        list: bool,
     },
     /// List the maps in the game folder
     Maps {
@@ -130,15 +138,143 @@ fn dispatch(cli: &Cli) -> armourer::error::Result<()> {
         Command::Invite { days } => invite(&config, days.unwrap_or(config.invite_days)),
         Command::User { action } => user(&config, action),
         Command::Migrate => migrate(&config),
-        Command::Apply { .. } => not_built("apply"),
-        Command::Backup { .. } => not_built("backup"),
+        Command::Apply { dry_run, ids } => apply(&config, *dry_run, ids),
+        Command::Backup { label, keep, list } => backup(&config, label.as_deref(), *keep, *list),
         Command::Maps { json } => maps(&config, *json),
         Command::Doctor { .. } => unreachable!("handled before the config is loaded"),
     }
 }
 
-/// Open the database and bring the schema up to date. Every command that touches the
-/// database does this first, so a fresh install cannot half-work.
+/// `arm backup` — one file you can put back when something is wrong and you are not sure what.
+fn backup(
+    config: &Config,
+    label: Option<&str>,
+    keep: usize,
+    list: bool,
+) -> armourer::error::Result<()> {
+    use armourer::mods::snapshot;
+    let db = open_db(config)?;
+    if list {
+        let snapshots = snapshot::list(&db)?;
+        if snapshots.is_empty() {
+            println!("no snapshots yet — `arm backup` makes one");
+            return Ok(());
+        }
+        for snapshot in snapshots {
+            let kept = if snapshot.created_by.is_some() {
+                "kept"
+            } else {
+                "automatic"
+            };
+            println!(
+                "#{:<6} {:>7} MiB  {:<20} {} [{}] {}",
+                snapshot.id,
+                snapshot.size_bytes / (1024 * 1024),
+                snapshot.created_at,
+                kept,
+                snapshot.label,
+                snapshot.path.display()
+            );
+        }
+        return Ok(());
+    }
+
+    let snapshot = snapshot::take(
+        &db,
+        &config.state_dir,
+        &config.game_dir,
+        label,
+        None,
+        config.snapshot_max_mb * 1024 * 1024,
+    )?;
+    println!(
+        "wrote {} ({} MiB, {})",
+        snapshot.path.display(),
+        snapshot.size_bytes / (1024 * 1024),
+        snapshot.label
+    );
+    let removed = snapshot::prune(&db, keep)?;
+    if !removed.is_empty() {
+        println!(
+            "pruned {} older automatic snapshot(s), keeping the newest {keep}",
+            removed.len()
+        );
+    }
+    Ok(())
+}
+
+/// `arm apply` — the same flow the web button runs, from a terminal.
+///
+/// This is the command you reach for over ssh at odd hours, so it prints one line per request
+/// and exits non-zero if anything failed, which is what a script or a cron job can check.
+fn apply(config: &Config, dry_run: bool, ids: &[i64]) -> armourer::error::Result<()> {
+    use armourer::mods::queue;
+    let db = open_db(config)?;
+    let waiting: Vec<i64> = if ids.is_empty() {
+        queue::waiting(&db)?
+            .into_iter()
+            .map(|request| request.id)
+            .collect()
+    } else {
+        ids.to_vec()
+    };
+    if waiting.is_empty() {
+        println!("nothing is waiting: no request is sitting in the staged state");
+        return Ok(());
+    }
+    println!(
+        "{} request(s) to {}:",
+        waiting.len(),
+        if dry_run { "check" } else { "apply" }
+    );
+
+    let config = Arc::new(config.clone());
+    let control = Arc::new(Control::from_config(&config)?);
+    let cache = StatusCache::new();
+    let notify = armourer::notify::Notifier::from_config(&config)?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| Error::Invalid(format!("cannot start the async runtime: {e}")))?;
+
+    let outcomes = runtime.block_on(async move {
+        // The apply waits for the server to come back *newly started*, which needs somebody
+        // asking it. On the web the poller is always running; here we start one for the
+        // duration of the command.
+        let poller = tokio::spawn(poller::run(
+            cache.clone(),
+            config.clone(),
+            control.clone(),
+            notify.clone(),
+        ));
+        let mut outcomes = Vec::new();
+        for id in &waiting {
+            let flow = queue::Flow {
+                db: &db,
+                config: &config,
+                control: &control,
+                cache: &cache,
+                notify: &notify,
+                actor: None,
+            };
+            let outcome = queue::apply_one(&flow, *id, dry_run).await;
+            println!("  #{id}: {}", outcome.sentence());
+            outcomes.push(outcome);
+        }
+        poller.abort();
+        outcomes
+    });
+
+    let failed = outcomes.iter().filter(|outcome| !outcome.ok()).count();
+    if failed > 0 {
+        return Err(Error::Invalid(format!(
+            "{failed} of {} request(s) did not apply",
+            outcomes.len()
+        )));
+    }
+    Ok(())
+}
+
 /// `arm maps` — what is in the game folder, so "is de_nuke installed?" has an answer without
 /// anyone ssh-ing somewhere and running ls.
 fn maps(config: &Config, json: bool) -> armourer::error::Result<()> {
@@ -398,12 +534,6 @@ fn status(json: bool, config: &Config) -> armourer::error::Result<()> {
         println!("srcds:        pid {pid}, {rss} MiB resident");
     }
     Ok(())
-}
-
-fn not_built(what: &str) -> armourer::error::Result<()> {
-    Err(Error::Invalid(format!(
-        "{what} is not implemented yet — see docs/plans/2026-12-08-armourer.md"
-    )))
 }
 
 fn init_logging() {

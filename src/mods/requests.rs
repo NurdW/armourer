@@ -345,6 +345,15 @@ pub fn by_id(db: &Db, id: i64) -> Result<Request> {
 }
 
 /// The board, newest first. `open_only` hides the ones that are finished.
+/// Every request in one state, oldest first. `arm apply` uses this to find the queue.
+pub fn with_status(db: &Db, status: Status) -> Result<Vec<Request>> {
+    let conn = db.conn.lock().expect("db lock poisoned");
+    let sql = format!("{SELECT} WHERE r.status = ?1 ORDER BY r.id");
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([status.as_str()], row_to_request)?;
+    Ok(rows.collect::<std::result::Result<Vec<_>, rusqlite::Error>>()?)
+}
+
 pub fn list(db: &Db, open_only: bool) -> Result<Vec<Request>> {
     let conn = db.conn.lock().expect("db lock poisoned");
     let sql = format!(

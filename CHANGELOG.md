@@ -58,6 +58,16 @@ The request half: players ask, admins decide, and the server gets the map — wi
 - `arm maps` lists what is in the game folder, and a request page says whether the map it asks
   for is already installed. Stock maps ship inside `pak01_0.vpk` and will not appear here;
   custom maps dropped in by armourer do.
+- **`arm apply` and `arm backup` are real now.** They used to print "not implemented yet",
+  which is the worst kind of command line. `arm apply` runs the same flow the Apply button runs
+  — the order of operations now lives in one module both of them call, so the button and the
+  terminal cannot drift into two different meanings of "applied" — and `arm apply --dry-run`
+  says what would happen without touching anything. It exits non-zero if anything failed, so a
+  cron job can notice.
+- `arm backup` writes one `.tar.gz` with the SourceMod plugins and extensions, the loose map
+  files, the host `config/` folder and a `VACUUM INTO` copy of the database, and keeps the
+  newest five automatic ones (`arm backup --keep 10`); a snapshot you gave a `--label` is never
+  deleted. `snapshot_max_mb` refuses a snapshot that would fill the disk.
 - armourer now sends its own `Content-Security-Policy`, `X-Content-Type-Options`,
   `X-Frame-Options` and `Referrer-Policy` headers instead of relying on the proxy to add them.
 - `/healthz`, a page with no session that says what protocol armourer thinks a request arrived

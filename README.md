@@ -84,7 +84,11 @@ Without a config it will tell you what is missing in a sentence rather than a st
 | `arm user add <name> [--admin]` | Make an account, prompting for the password twice |
 | `arm user passwd <name>` | Set someone's password and sign their other browsers out |
 | `arm user list
-arm maps            # what is in the game folder right now` | List accounts |
+arm maps            # what is in the game folder right now
+arm apply --dry-run # what the staged queue would do, changing nothing
+arm apply           # the same thing the Apply button does, over ssh
+arm backup          # one archive: plugins, maps, host config and the database
+arm backup --list` | List accounts |
 | `arm migrate` | Apply pending database changes (every command does this anyway) |
 
 `arm -c /path/to/armourer.toml <command>` points it somewhere else than

@@ -6,6 +6,8 @@
 
 pub mod apply;
 pub mod maps;
+pub mod queue;
 pub mod requests;
 pub mod safepath;
+pub mod snapshot;
 pub mod stage;

@@ -59,6 +59,9 @@ pub struct Config {
     pub game_dir: PathBuf,
     /// How long to wait after a restart for the server to answer before rolling back.
     pub apply_verify_secs: u64,
+    /// The largest `arm backup` snapshot we are willing to write, in MiB. A folder full of
+    /// custom maps is gigabytes, and a backup that fills the disk takes the server with it.
+    pub snapshot_max_mb: u64,
     pub sudo_path: PathBuf,
     /// Where `systemctl` lives. Only worth a key because it differs between distributions.
     pub systemctl_path: PathBuf,
@@ -88,6 +91,7 @@ struct Raw {
     upload_limit_mb: Option<u32>,
     game_dir: Option<String>,
     apply_verify_secs: Option<u64>,
+    snapshot_max_mb: Option<u64>,
     sudo_path: Option<String>,
     systemctl_path: Option<String>,
     steam_web_api_key: Option<String>,
@@ -274,6 +278,7 @@ impl Config {
             upload_limit_mb: raw.upload_limit_mb.unwrap_or(100),
             game_dir,
             apply_verify_secs: raw.apply_verify_secs.unwrap_or(45),
+            snapshot_max_mb: raw.snapshot_max_mb.unwrap_or(2048),
             sudo_path: PathBuf::from(raw.sudo_path.unwrap_or_else(|| "/usr/bin/sudo".into())),
             systemctl_path: PathBuf::from(
                 raw.systemctl_path
