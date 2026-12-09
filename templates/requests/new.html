@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% block title %}Ask for something — Armourer{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Ask for something</h1>
+  <p class="muted">Say what it is and why you want it. The why is the part an admin reads.</p>
+  <form method="post" action="/requests/new">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>What kind of thing
+      <select name="kind" required>
+        {% for (value, label) in kinds %}
+        <option value="{{ value }}" {% if kind == *value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Name it
+      <input name="title" value="{{ title }}" maxlength="120" required autofocus
+             placeholder="de_mirage, Retakes, …">
+    </label>
+    <label>Link (Workshop or zip)
+      <input name="url" value="{{ url }}" placeholder="https://steamcommunity.com/sharedfiles/filedetails/?id=…">
+      <span class="muted">needed for a map; leave empty for anything else</span>
+    </label>
+    <label>Why you want it
+      <textarea name="why" rows="4" required>{{ why }}</textarea>
+      <span class="muted">a sentence is enough</span>
+    </label>
+    <button type="submit">Put it on the board</button>
+  </form>
+  <p class="muted"><a href="/requests">Back to the board</a></p>
+</section>
+{% endblock %}

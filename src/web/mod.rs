@@ -90,6 +90,16 @@ pub fn router(state: AppState) -> Router {
         .route("/users/password", post(pages::users::password))
         .route("/users/role", post(pages::users::role))
         .route("/users/disable", post(pages::users::disable))
+        .route("/requests", get(pages::requests::list))
+        .route(
+            "/requests/new",
+            get(pages::requests::new_get).post(pages::requests::new_post),
+        )
+        .route("/requests/{id}", get(pages::requests::detail))
+        .route("/requests/{id}/vote", post(pages::requests::vote))
+        .route("/requests/{id}/comment", post(pages::requests::comment))
+        .route("/requests/{id}/withdraw", post(pages::requests::withdraw))
+        .route("/requests/{id}/decide", post(pages::requests::decide))
         .route("/static/{*name}", get(static_asset))
         .layer(middleware::from_fn_with_state(
             state.clone(),

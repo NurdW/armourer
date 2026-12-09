@@ -439,3 +439,42 @@ pub fn comment(db: &Db, request_id: i64, user_id: i64, body: &str) -> Result<()>
 pub fn can_delete_comment(comment_user_id: i64, actor_id: i64, actor_is_admin: bool) -> bool {
     comment_user_id == actor_id || actor_is_admin
 }
+
+/// A comment with the name of whoever wrote it.
+#[derive(Debug, Clone)]
+pub struct Comment {
+    pub id: i64,
+    pub author: String,
+    pub body: String,
+    pub created_at: String,
+}
+
+pub fn comments(db: &Db, request_id: i64) -> Result<Vec<Comment>> {
+    let conn = db.conn.lock().expect("db lock poisoned");
+    let mut stmt = conn.prepare(
+        "SELECT c.id, COALESCE(u.username,'(gone)'), c.body, c.created_at
+         FROM comments c LEFT JOIN users u ON u.id = c.user_id
+         WHERE c.request_id = ?1 ORDER BY c.id",
+    )?;
+    let rows = stmt.query_map([request_id], |r| {
+        Ok(Comment {
+            id: r.get(0)?,
+            author: r.get(1)?,
+            body: r.get(2)?,
+            created_at: r.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<std::result::Result<Vec<_>, rusqlite::Error>>()?)
+}
+
+/// What this person voted, so the page can show it as already pressed.
+pub fn my_vote(db: &Db, request_id: i64, user_id: i64) -> Result<Option<i64>> {
+    let conn = db.conn.lock().expect("db lock poisoned");
+    Ok(conn
+        .query_row(
+            "SELECT value FROM votes WHERE request_id = ?1 AND user_id = ?2",
+            rusqlite::params![request_id, user_id],
+            |r| r.get(0),
+        )
+        .optional()?)
+}

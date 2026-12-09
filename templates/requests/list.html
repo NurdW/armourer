@@ -1,0 +1,51 @@
+{% extends "layout.html" %}
+{% block title %}Board — Armourer{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="status-head">
+    <h1>What people want on the server</h1>
+    <a class="button" href="/requests/new">Ask for something</a>
+  </div>
+  <p class="muted">Ask, and other people vote. An admin decides; nothing changes on the
+    server until an admin applies it, and you will be able to see exactly what is coming.</p>
+
+  {% if open.is_empty() %}
+  <p class="muted">Nothing is waiting right now.</p>
+  {% else %}
+  <table>
+    <thead>
+      <tr><th>What</th><th>Kind</th><th>Where it is</th><th>Votes</th><th>Asked by</th></tr>
+    </thead>
+    <tbody>
+      {% for r in open %}
+      <tr class="{% if mine.contains(&r.id) %}mine{% endif %}">
+        <td><a href="/requests/{{ r.id }}">{{ r.title }}</a></td>
+        <td class="muted">{{ r.kind.label() }}</td>
+        <td>{{ r.status.label() }}</td>
+        <td class="score">{{ r.score }}</td>
+        <td class="muted">{{ r.requested_by_name }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+{% if !closed.is_empty() %}
+<section class="card">
+  <h2>Recently decided</h2>
+  <table>
+    <thead><tr><th>What</th><th>Result</th><th>By</th></tr></thead>
+    <tbody>
+      {% for r in closed %}
+      <tr>
+        <td><a href="/requests/{{ r.id }}">{{ r.title }}</a></td>
+        <td>{{ r.status.label() }}</td>
+        <td class="muted">{% match r.decided_by_name %}{% when Some with (who) %}{{ who }}{% when None %}—{% endmatch %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

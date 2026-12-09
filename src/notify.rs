@@ -27,6 +27,9 @@ pub const EVENTS: &[&str] = &[
     "server.control",
     "user.register",
     "user.login-failed",
+    "request.new",
+    "request.approved",
+    "request.rejected",
 ];
 
 pub fn is_known_event(name: &str) -> bool {

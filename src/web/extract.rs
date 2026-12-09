@@ -167,7 +167,7 @@ impl FromRequestParts<AppState> for Ip {
 /// The `?next=` argument. Restricted to paths this site actually serves, so the sign-in page
 /// can never be turned into a redirect that hands our users to a stranger's site.
 pub fn next_target(query: Option<&str>) -> &'static str {
-    const ALLOWED: &[&str] = &["/", "/server", "/logs", "/players", "/users"];
+    const ALLOWED: &[&str] = &["/", "/server", "/logs", "/players", "/users", "/requests"];
     query
         .and_then(|path| ALLOWED.iter().copied().find(|allowed| *allowed == path))
         .unwrap_or("/")
