@@ -6,6 +6,7 @@ pub mod logs;
 pub mod players;
 pub mod requests;
 pub mod server;
+pub mod upload;
 pub mod users;
 
 use crate::auth::users::User;

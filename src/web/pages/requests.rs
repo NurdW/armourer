@@ -54,6 +54,7 @@ struct DetailPage {
     my_vote: Option<i64>,
     can_withdraw: bool,
     can_decide: bool,
+    can_stage: bool,
 }
 
 #[derive(Deserialize)]
@@ -218,7 +219,7 @@ pub async fn detail(
     authed: Authed,
     Path(id): Path<i64>,
 ) -> impl IntoResponse {
-    match build(&state, &authed, id, None, None).await {
+    match build(&state, &authed, id, None, None) {
         Ok(page) => page.into_response(),
         Err(err) => err.into_response(),
     }
@@ -226,14 +227,14 @@ pub async fn detail(
 
 /// Render the detail page. A page that is showing a complaint about a form says so with a
 /// 400, so a script (and a browser's network log) can tell the difference.
-async fn render(
+fn render(
     state: &AppState,
     authed: &Authed,
     id: i64,
     error: Option<String>,
     flash: Option<String>,
 ) -> Response {
-    match build(state, authed, id, error.clone(), flash).await {
+    match build(state, authed, id, error.clone(), flash) {
         Ok(page) => {
             let mut response = page.into_response();
             if error.is_some() {
@@ -245,7 +246,16 @@ async fn render(
     }
 }
 
-async fn build(
+/// Used by the upload page, which lives in its own module.
+pub fn error_page(state: &AppState, authed: &Authed, id: i64, message: &str) -> Response {
+    render(state, authed, id, Some(message.to_string()), None)
+}
+
+pub fn ok_page(state: &AppState, authed: &Authed, id: i64, flash: &str) -> Response {
+    render(state, authed, id, None, Some(flash.to_string()))
+}
+
+fn build(
     state: &AppState,
     authed: &Authed,
     id: i64,
@@ -265,6 +275,7 @@ async fn build(
         flash,
         can_withdraw: requests::can_withdraw(&request, authed.user.id),
         can_decide: is_admin && matches!(request.status, Status::Pending),
+        can_stage: is_admin && matches!(request.status, Status::Approved),
         request,
         comments,
         my_vote,
@@ -290,16 +301,15 @@ pub async fn vote(
                 id,
                 Some("A vote is up or down.".into()),
                 None,
-            )
-            .await;
+            );
         }
     };
     match requests::vote(&state.db, id, authed.user.id, value) {
         Ok(score) => {
             let flash = format!("Your vote is counted. The total is now {score}.");
-            render(&state, &authed, id, None, Some(flash)).await
+            render(&state, &authed, id, None, Some(flash))
         }
-        Err(err) => render(&state, &authed, id, Some(err.to_string()), None).await,
+        Err(err) => render(&state, &authed, id, Some(err.to_string()), None),
     }
 }
 
@@ -313,8 +323,8 @@ pub async fn comment(
         return response;
     }
     match requests::comment(&state.db, id, authed.user.id, &form.body) {
-        Ok(()) => render(&state, &authed, id, None, Some("Said.".into())).await,
-        Err(err) => render(&state, &authed, id, Some(err.to_string()), None).await,
+        Ok(()) => render(&state, &authed, id, None, Some("Said.".into())),
+        Err(err) => render(&state, &authed, id, Some(err.to_string()), None),
     }
 }
 
@@ -331,7 +341,7 @@ pub async fn withdraw(
     // checked here as well, or the button would be the only thing protecting a request.
     let request = match requests::by_id(&state.db, id) {
         Ok(request) => request,
-        Err(err) => return render(&state, &authed, id, Some(err.to_string()), None).await,
+        Err(err) => return render(&state, &authed, id, Some(err.to_string()), None),
     };
     if !requests::can_withdraw(&request, authed.user.id) {
         return render(
@@ -340,12 +350,11 @@ pub async fn withdraw(
             id,
             Some("Only the person who asked for it can take it off the board.".into()),
             None,
-        )
-        .await;
+        );
     }
     match requests::transition(&state.db, id, Status::Withdrawn, Some(authed.user.id), None) {
-        Ok(_) => render(&state, &authed, id, None, Some("Withdrawn.".into())).await,
-        Err(err) => render(&state, &authed, id, Some(err.to_string()), None).await,
+        Ok(_) => render(&state, &authed, id, None, Some("Withdrawn.".into())),
+        Err(err) => render(&state, &authed, id, Some(err.to_string()), None),
     }
 }
 
@@ -370,8 +379,7 @@ pub async fn decide(
                 id,
                 Some("I do not know that decision.".into()),
                 None,
-            )
-            .await;
+            );
         }
     };
     let note = form.note.trim();
@@ -382,8 +390,7 @@ pub async fn decide(
             id,
             Some("Say why when you turn one down — a word is enough.".into()),
             None,
-        )
-        .await;
+        );
     }
     let note = (!note.is_empty()).then_some(note);
     match requests::transition(&state.db, id, to, Some(admin.0.user.id), note) {
@@ -406,8 +413,8 @@ pub async fn decide(
                     note.unwrap_or("no note given")
                 ),
             );
-            render(&state, &admin.0, id, None, Some("Decided.".into())).await
+            render(&state, &admin.0, id, None, Some("Decided.".into()))
         }
-        Err(err) => render(&state, &admin.0, id, Some(err.to_string()), None).await,
+        Err(err) => render(&state, &admin.0, id, Some(err.to_string()), None),
     }
 }

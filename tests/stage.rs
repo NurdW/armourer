@@ -3,15 +3,15 @@
 use std::io::Write;
 use std::path::Path;
 
-use armourer::mods::stage::{self, FileKind};
 use armourer::mods::safepath::Limits;
+use armourer::mods::stage::{self, FileKind};
 
 fn make_zip(dir: &Path, name: &str, entries: &[(&str, &[u8])]) -> std::path::PathBuf {
     let path = dir.join(name);
     let file = std::fs::File::create(&path).unwrap();
     let mut writer = zip::ZipWriter::new(file);
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Stored);
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     for (entry, data) in entries {
         writer.start_file(*entry, options).unwrap();
         writer.write_all(data).unwrap();
@@ -50,7 +50,10 @@ fn a_map_archive_stages_and_says_which_map_it_is() {
     let (name, files) = stage::stage_map_archive(&zip_path, &out, &Limits::default()).unwrap();
     assert_eq!(name, "de_dust2");
     assert_eq!(files.len(), 3);
-    let map = files.iter().find(|f| f.target_relpath.ends_with("de_dust2.bsp")).unwrap();
+    let map = files
+        .iter()
+        .find(|f| f.target_relpath.ends_with("de_dust2.bsp"))
+        .unwrap();
     assert_eq!(map.target_relpath, "maps/de_dust2.bsp");
     assert!(map.staged_path.exists(), "the file is really on disk");
     assert_eq!(map.sha256.len(), 64);
@@ -62,7 +65,10 @@ fn an_archive_with_no_map_names_what_it_had_instead() {
     let zip_path = make_zip(
         dir.path(),
         "wrong.zip",
-        &[("readme.txt", b"no map here"), ("models/thing.mdl", b"model")],
+        &[
+            ("readme.txt", b"no map here"),
+            ("models/thing.mdl", b"model"),
+        ],
     );
     let err = stage::stage_map_archive(&zip_path, &dir.path().join("out"), &Limits::default())
         .unwrap_err()
@@ -91,7 +97,10 @@ fn files_are_judged_by_their_contents_not_their_names() {
     assert_eq!(stage::sniff(&smx()), FileKind::SourceModPlugin);
     assert_eq!(stage::sniff(&elf_so()), FileKind::LinuxExtension);
     assert_eq!(stage::sniff(b"MZ\0\0windows"), FileKind::WindowsLibrary);
-    assert_eq!(stage::sniff(b"#!/bin/sh\nrm -rf /\n"), FileKind::SomethingElse);
+    assert_eq!(
+        stage::sniff(b"#!/bin/sh\nrm -rf /\n"),
+        FileKind::SomethingElse
+    );
 }
 
 #[test]
@@ -99,7 +108,10 @@ fn a_plugin_goes_to_the_plugins_folder() {
     let dir = tempfile::tempdir().unwrap();
     let dest = dir.path().join("retakes.smx");
     let staged = stage::stage_single_file(&smx(), &dest, FileKind::SourceModPlugin).unwrap();
-    assert_eq!(staged.target_relpath, "addons/sourcemod/plugins/retakes.smx");
+    assert_eq!(
+        staged.target_relpath,
+        "addons/sourcemod/plugins/retakes.smx"
+    );
     assert!(dest.exists());
     assert_eq!(staged.size_bytes, smx().len() as u64);
 }
@@ -151,8 +163,7 @@ async fn a_download_is_fetched_to_a_file() {
     wiremock::Mock::given(wiremock::matchers::method("GET"))
         .and(wiremock::matchers::path("/map.zip"))
         .respond_with(
-            wiremock::ResponseTemplate::new(200)
-                .set_body_bytes(b"pretend zip bytes".to_vec()),
+            wiremock::ResponseTemplate::new(200).set_body_bytes(b"pretend zip bytes".to_vec()),
         )
         .mount(&server)
         .await;
@@ -173,9 +184,7 @@ async fn a_download_bigger_than_the_limit_is_refused_and_cleaned_up() {
     let server = wiremock::MockServer::start().await;
     wiremock::Mock::given(wiremock::matchers::method("GET"))
         .and(wiremock::matchers::path("/big.zip"))
-        .respond_with(
-            wiremock::ResponseTemplate::new(200).set_body_bytes(vec![b'x'; 5_000]),
-        )
+        .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(vec![b'x'; 5_000]))
         .mount(&server)
         .await;
     let dir = tempfile::tempdir().unwrap();

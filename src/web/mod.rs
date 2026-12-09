@@ -100,6 +100,17 @@ pub fn router(state: AppState) -> Router {
         .route("/requests/{id}/comment", post(pages::requests::comment))
         .route("/requests/{id}/withdraw", post(pages::requests::withdraw))
         .route("/requests/{id}/decide", post(pages::requests::decide))
+        // An upload gets its own body limit: it is the one place a big body is expected, and
+        // it is refused before the body is read rather than after.
+        .merge(
+            Router::new()
+                .route("/requests/{id}/upload", post(pages::upload::upload))
+                // The upload page counts the bytes itself and stops as soon as it is over
+                // the limit, so axum's blanket 2 MB cap is lifted here and the real limit is
+                // the one in the config. Axum's own limit would answer first with a generic
+                // "bad upload" error instead of "that file is too big".
+                .layer(axum::extract::DefaultBodyLimit::max(usize::MAX)),
+        )
         .route("/static/{*name}", get(static_asset))
         .layer(middleware::from_fn_with_state(
             state.clone(),

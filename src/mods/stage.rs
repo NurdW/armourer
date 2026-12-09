@@ -9,8 +9,8 @@ use sha2::Digest;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use crate::db::ids;
 use crate::db::Db;
+use crate::db::ids;
 use crate::error::{Error, Result};
 use crate::mods::requests::Request;
 use crate::mods::safepath::{self, Entry, Limits};
@@ -41,9 +41,7 @@ pub struct StagedFile {
 /// server can lie about that.
 pub async fn download(url: &str, dest: &Path, max_bytes: u64) -> Result<()> {
     if !crate::mods::requests::is_fetchable_url(url) {
-        return Err(Error::invalid(
-            "I will only download over http or https",
-        ));
+        return Err(Error::invalid("I will only download over http or https"));
     }
     let client = reqwest::Client::builder()
         .connect_timeout(std::time::Duration::from_secs(10))
@@ -224,8 +222,7 @@ pub fn stage_single_file(bytes: &[u8], dest: &Path, wanted: FileKind) -> Result<
                     .to_string()
             }
             (FileKind::SomethingElse, FileKind::LinuxExtension) => {
-                "that is not a Linux extension — it is not a 64-bit x86 shared object"
-                    .to_string()
+                "that is not a Linux extension — it is not a 64-bit x86 shared object".to_string()
             }
             _ => "that file is not what the request said it was".to_string(),
         }));
@@ -250,12 +247,7 @@ pub fn stage_single_file(bytes: &[u8], dest: &Path, wanted: FileKind) -> Result<
 
 /// Write a staged file into the `changes` table so the apply step can find it.
 #[allow(clippy::too_many_arguments)]
-pub fn record(
-    db: &Db,
-    request_id: i64,
-    kind: &str,
-    staged: &StagedFile,
-) -> Result<i64> {
+pub fn record(db: &Db, request_id: i64, kind: &str, staged: &StagedFile) -> Result<i64> {
     let conn = db.conn.lock().expect("db lock poisoned");
     conn.execute(
         "INSERT INTO changes(request_id,kind,staged_path,target_relpath,sha256,size_bytes,state,staged_at)
@@ -325,12 +317,17 @@ pub async fn stage_request(
                 .unwrap_or_else(|| "download".to_string());
             let dest = dir.join(&name);
             download(url, &dest, max_bytes).await?;
-            let bytes = std::fs::read(&dest).map_err(|e| Error::Io(e).context("could not read the download"))?;
+            let bytes = std::fs::read(&dest)
+                .map_err(|e| Error::Io(e).context("could not read the download"))?;
             let staged = stage_single_file(&bytes, &dest, wanted)?;
             record(
                 db,
                 request.id,
-                if wanted == FileKind::SourceModPlugin { "plugin" } else { "extension" },
+                if wanted == FileKind::SourceModPlugin {
+                    "plugin"
+                } else {
+                    "extension"
+                },
                 &staged,
             )?;
             Ok(vec![staged])
