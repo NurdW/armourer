@@ -11,6 +11,12 @@ command-line tools that used to apologise.
 
 ### Added
 
+- **Rotation editor.** The Installed page writes `config/maprotation.cfg` in the game folder —
+  the file the container prefers over its own settings — with the live rotation filled in,
+  validation that refuses a rotation with no maps in it, and a warning naming any map in the
+  list that is not installed yet. It says "next restart" because that is when Source reads a
+  rotation; it does not touch the live `csgo/cfg/maplist.cfg`, which the container owns.
+
 - **Request board** — ask for a map, plugin or extension with a reason; vote, comment,
   withdraw. Admins approve or turn down, and a turn-down has to come with a reason the
   requester can act on.

@@ -243,3 +243,136 @@ env_file = "/dev/null"
     assert!(text.contains("No map files"));
     assert!(text.contains("No rotation file"));
 }
+
+/// Post a form as a signed-in user, with the CSRF pair the page itself handed out.
+async fn post_form(
+    server: &TestServer,
+    session: &str,
+    path: &str,
+    fields: &[(&str, &str)],
+) -> TestResponse {
+    let page = server.get(path).await;
+    let token = csrf_token(&page.text());
+    let csrf = cookie(&page, "armourer_csrf").unwrap_or_default();
+    let mut pairs: Vec<(&str, &str)> = vec![("csrf", token.as_str())];
+    pairs.extend_from_slice(fields);
+    server
+        .post(path)
+        .add_header(
+            "cookie",
+            format!("armourer_session={session}; armourer_csrf={csrf}"),
+        )
+        .form(&pairs)
+        .await
+}
+
+#[tokio::test]
+async fn an_admin_can_write_the_rotation_the_container_will_actually_use() {
+    let (state, game, _dir) = state();
+    let server = TestServer::new(web::router(state.clone()));
+    let session = signed_in(&server, "boss").await;
+
+    let res = post_form(
+        &server,
+        &session,
+        "/mods/rotation",
+        &[("rotation", "map de_mirage_custom\nde_nuke\n")],
+    )
+    .await;
+    assert_eq!(res.status_code(), StatusCode::OK);
+    let file = game.parent().unwrap().join("config/maprotation.cfg");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        text.contains("map de_mirage_custom") && text.contains("map de_nuke"),
+        "the host file is what gets written: {text}"
+    );
+    // The live file is left alone: the container owns it.
+    assert!(game.join("csgo/cfg/maplist.cfg").is_file());
+    // And the page says what happens next rather than implying it is live.
+    assert!(
+        res.text().contains("next restart"),
+        "the page says when it takes effect"
+    );
+    let actions: Vec<(String, String)> = {
+        let conn = state.db.conn.lock().unwrap();
+        let mut stmt = conn
+            .prepare("SELECT action, detail FROM actions ORDER BY id")
+            .unwrap();
+        let rows = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap();
+        rows.map(|row| row.unwrap()).collect()
+    };
+    assert!(
+        actions.iter().any(|(action, _)| action == "rotation.save"),
+        "the write is audited: {actions:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_rotation_that_would_leave_the_server_with_no_maps_is_refused() {
+    let (state, game, _dir) = state();
+    let server = TestServer::new(web::router(state));
+    let session = signed_in(&server, "boss").await;
+    let res = post_form(
+        &server,
+        &session,
+        "/mods/rotation",
+        &[("rotation", "// gone\n")],
+    )
+    .await;
+    assert_eq!(
+        res.status_code(),
+        StatusCode::OK,
+        "refused with a message, not a crash"
+    );
+    assert!(
+        res.text().contains("not saved"),
+        "the page says it was refused"
+    );
+    assert!(
+        !game
+            .parent()
+            .unwrap()
+            .join("config/maprotation.cfg")
+            .exists(),
+        "nothing was written"
+    );
+}
+
+#[tokio::test]
+async fn a_player_sees_the_rotation_but_cannot_change_it() {
+    let (state, game, _dir) = state();
+    let server = TestServer::new(web::router(state));
+    let session = signed_in(&server, "timmy").await;
+
+    let page = server
+        .get("/mods")
+        .add_header("cookie", format!("armourer_session={session}"))
+        .await;
+    assert!(
+        !page.text().contains("name=\"rotation\""),
+        "no editor for a player"
+    );
+
+    let res = post_form(
+        &server,
+        &session,
+        "/mods/rotation",
+        &[("rotation", "de_nuke\n")],
+    )
+    .await;
+    assert!(
+        res.status_code() == StatusCode::FORBIDDEN || res.status_code() == StatusCode::SEE_OTHER,
+        "a player cannot post it: {:?}",
+        res.status_code()
+    );
+    assert!(
+        !game
+            .parent()
+            .unwrap()
+            .join("config/maprotation.cfg")
+            .exists(),
+        "and nothing was written"
+    );
+}

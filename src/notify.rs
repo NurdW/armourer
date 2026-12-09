@@ -34,6 +34,8 @@ pub const EVENTS: &[&str] = &[
     "request.rolled-back",
     "request.wait.expired",
     "admins.changed",
+    "rotation.saved",
+    "settings.changed",
 ];
 
 pub fn is_known_event(name: &str) -> bool {

@@ -91,6 +91,7 @@ pub fn router(state: AppState) -> Router {
         .route("/admins/add", post(pages::admins::add))
         .route("/admins/remove", post(pages::admins::remove))
         .route("/mods", get(pages::mods::page))
+        .route("/mods/rotation", post(pages::mods::save_rotation))
         .route("/settings", get(pages::settings::page))
         .route("/settings", post(pages::settings::edit))
         .route("/notes", get(pages::notes::page))

@@ -7,7 +7,21 @@
     is what the server has, which is not always what was asked for.</p>
 
   <h2>Rotation</h2>
-  {% if rotation.is_empty() %}
+  {% if let Some(text) = editor_text %}
+  <form method="post" action="/mods/rotation" class="card">
+    <h2>Change the rotation</h2>
+    <p class="muted">
+      One map per line, <code>map de_nuke</code> or the name on its own.
+      Currently reading: {{ editor_source }}.
+      Saving writes <code>config/maprotation.cfg</code> in the game folder; the server picks it
+      up on its next restart, because that is when Source reads a rotation.
+    </p>
+    <textarea name="rotation" rows="10" spellcheck="false">{{ text }}</textarea>
+    <button class="primary" type="submit">Save rotation</button>
+  </form>
+{% endif %}
+
+{% if rotation.is_empty() %}
   <p class="muted">No rotation file found, so nothing is being rotated. The container writes
     <span class="mono">csgo/cfg/maplist.cfg</span> from its own settings when it starts.</p>
   {% else %}

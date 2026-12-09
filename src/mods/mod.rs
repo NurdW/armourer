@@ -9,6 +9,7 @@ pub mod inventory;
 pub mod maps;
 pub mod queue;
 pub mod requests;
+pub mod rotation;
 pub mod safepath;
 pub mod settings;
 pub mod snapshot;

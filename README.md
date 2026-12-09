@@ -61,11 +61,11 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
 - **Workshop maps.** Staging refuses them and says so out loud: how a legacy CS:GO server
   takes a Workshop item is still unproven (spike S1 in the plan), and guessing would install
   the wrong files on a live server. Map zips and browser uploads work.
-- **Editing the map rotation.** The rotation is read from `csgo/cfg/maplist.cfg` and shown on
-  the Installed page, but not written: the container regenerates that file from its own settings
-  on every start, so a change made here would vanish at the next restart and the button would be
-  a lie. The fix is on the container side (Milestone 12 in the plan) — a host-provided
-  `config/maprotation.cfg` that wins over the env var.
+- **Editing the map rotation** needs the container change that lets a host file win. armourer
+  writes `config/maprotation.cfg` in the game folder and says plainly that the server picks it
+  up on the next restart — it never touches `csgo/cfg/maplist.cfg`, because the container
+  regenerates that one and would be right to. The container side (`host-managed-rotation`
+  branch of csgo-server) has to be deployed for the file to be read.
 - **The same caveat for the in-game admin list.** `/admins` writes SourceMod's `admins.cfg` and
   tells SourceMod to reload, but a container that sets `CSGO_ADMINS` rewrites that file at
   startup. The page says so on every view rather than letting you find out at 1am.
