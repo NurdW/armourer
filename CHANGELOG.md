@@ -50,6 +50,14 @@ The request half: players ask, admins decide, and the server gets the map — wi
   comes out of the running process's command line, because CS:GO has no console command for it.
 - rcon now waits past the empty "I heard you" packet Source servers send before the real output,
   which was returning an empty status and reading it as "no players".
+- **`game_dir` now defaults to `<data_dir>/serverfiles`, not `<data_dir>`.** Found by looking
+  inside a running container: the host directory is mounted at `/home/csgo/server` and the game
+  lives in `serverfiles` inside it, so the old default would have copied a map somewhere the
+  server never reads — a copy that "succeeds" and does nothing. `arm doctor` now checks that
+  `csgo/` really is inside `game_dir` and names the folder to use.
+- `arm maps` lists what is in the game folder, and a request page says whether the map it asks
+  for is already installed. Stock maps ship inside `pak01_0.vpk` and will not appear here;
+  custom maps dropped in by armourer do.
 - armourer now sends its own `Content-Security-Policy`, `X-Content-Type-Options`,
   `X-Frame-Options` and `Referrer-Policy` headers instead of relying on the proxy to add them.
 - `/healthz`, a page with no session that says what protocol armourer thinks a request arrived

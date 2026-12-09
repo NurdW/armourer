@@ -60,6 +60,10 @@ struct DetailPage {
     can_rollback: bool,
     /// What is sitting in the staging folder waiting to be applied.
     staged: Vec<StagedRow>,
+    /// "de_nuke" if we can tell which map this request is about, so the page can say whether
+    /// the server already has it.
+    map_name: Option<String>,
+    map_installed: bool,
 }
 
 /// One staged file, as the detail page shows it.
@@ -293,6 +297,11 @@ fn build(
             && request.source_url.is_some()
             && !matches!(request.kind, crate::mods::requests::Kind::MapUpload),
         can_apply: is_admin && matches!(request.status, Status::Staged),
+        map_name: crate::mods::maps::map_name_in(&request.title)
+            .or_else(|| crate::mods::maps::map_name_in(&request.why)),
+        map_installed: crate::mods::maps::map_name_in(&request.title)
+            .or_else(|| crate::mods::maps::map_name_in(&request.why))
+            .is_some_and(|name| crate::mods::maps::is_installed(&state.config.game_dir, &name)),
         staged: crate::mods::apply::staged_files(&state.db, request.id)
             .unwrap_or_default()
             .into_iter()

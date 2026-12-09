@@ -83,7 +83,8 @@ Without a config it will tell you what is missing in a sentence rather than a st
 | `arm invite [--days N]` | Print a one-time invite code for a new player |
 | `arm user add <name> [--admin]` | Make an account, prompting for the password twice |
 | `arm user passwd <name>` | Set someone's password and sign their other browsers out |
-| `arm user list` | List accounts |
+| `arm user list
+arm maps            # what is in the game folder right now` | List accounts |
 | `arm migrate` | Apply pending database changes (every command does this anyway) |
 
 `arm -c /path/to/armourer.toml <command>` points it somewhere else than

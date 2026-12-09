@@ -11,6 +11,18 @@
     {{ request.created_at }}
   </p>
   <p class="why">{{ request.why }}</p>
+  {% match map_name %}
+  {% when Some with (name) %}
+  <p class="muted">
+    Map: <span class="mono">{{ name }}</span>
+    {% if map_installed %}
+    <span class="pill good">already on the server</span>
+    {% else %}
+    <span class="pill">not installed yet</span>
+    {% endif %}
+  </p>
+  {% when None %}
+  {% endmatch %}
 
   {% match request.source_url %}
   {% when Some with (link) %}

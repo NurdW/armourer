@@ -91,6 +91,27 @@ pub fn check_writable(name: &'static str, path: &Path) -> Check {
     }
 }
 
+/// Does `game_dir` look like a game folder at all?
+///
+/// The one mistake that installs files nobody can load: pointing `game_dir` at the mount root
+/// instead of the `serverfiles` folder inside it. The copy succeeds and the server never sees
+/// a thing, which is a bad afternoon to debug.
+pub fn check_game_dir(config: &Config) -> Check {
+    let inside = config.game_dir.join("csgo");
+    if inside.is_dir() {
+        return Check::good("game folder", config.game_dir.display().to_string());
+    }
+    let guess = config.data_dir.join("serverfiles");
+    Check::bad(
+        "game folder",
+        format!(
+            "{} has no `csgo` folder inside it, so nothing copied there would be found. For a              csgo-server container it is usually {} — set game_dir in the config.",
+            config.game_dir.display(),
+            guess.display()
+        ),
+    )
+}
+
 /// Can we actually tell systemd to start and stop the server? This is the sudoers rule being
 /// proven rather than assumed.
 pub fn check_control(config: &Config) -> Check {
@@ -438,6 +459,7 @@ pub async fn run(config: &Config, ping_notify: bool) -> Vec<Check> {
     vec![
         check_writable("data dir", &config.data_dir),
         check_writable("state dir", &config.state_dir),
+        check_game_dir(config),
         check_db(config),
         check_disk(config),
         check_assets(),

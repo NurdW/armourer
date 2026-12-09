@@ -68,6 +68,12 @@ enum Command {
         #[arg(long)]
         label: Option<String>,
     },
+    /// List the maps in the game folder
+    Maps {
+        /// Machine-readable output
+        #[arg(long)]
+        json: bool,
+    },
     /// Check the install: config, sudo, journal, rcon, SELinux, the proxy path
     Doctor {
         /// Also send a test message to Discord
@@ -126,12 +132,50 @@ fn dispatch(cli: &Cli) -> armourer::error::Result<()> {
         Command::Migrate => migrate(&config),
         Command::Apply { .. } => not_built("apply"),
         Command::Backup { .. } => not_built("backup"),
+        Command::Maps { json } => maps(&config, *json),
         Command::Doctor { .. } => unreachable!("handled before the config is loaded"),
     }
 }
 
 /// Open the database and bring the schema up to date. Every command that touches the
 /// database does this first, so a fresh install cannot half-work.
+/// `arm maps` — what is in the game folder, so "is de_nuke installed?" has an answer without
+/// anyone ssh-ing somewhere and running ls.
+fn maps(config: &Config, json: bool) -> armourer::error::Result<()> {
+    use armourer::mods::maps;
+    let maps = maps::installed(&config.game_dir)?;
+    if json {
+        println!(
+            "{}",
+            serde_json::json!({
+                "game_dir": config.game_dir.display().to_string(),
+                "maps": maps.iter().map(|map| serde_json::json!({
+                    "name": map.name,
+                    "size_bytes": map.size_bytes,
+                })).collect::<Vec<_>>(),
+            })
+        );
+        return Ok(());
+    }
+    if maps.is_empty() {
+        println!(
+            "no maps found in {}",
+            maps::maps_dir(&config.game_dir).display()
+        );
+        return Ok(());
+    }
+    println!("maps in {}:", maps::maps_dir(&config.game_dir).display());
+    for map in &maps {
+        println!(
+            "  {:<28} {:>6} MiB",
+            map.name,
+            (map.size_bytes / (1024 * 1024)).max(1)
+        );
+    }
+    println!("{} map(s)", maps.len());
+    Ok(())
+}
+
 /// Run the install checks. Works with a half-finished config: a missing file is a line of
 /// output, not a crash.
 fn doctor(path: &std::path::Path, notify: bool) -> armourer::error::Result<()> {

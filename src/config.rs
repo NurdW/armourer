@@ -50,8 +50,12 @@ pub struct Config {
     pub session_hours: u32,
     pub invite_days: u32,
     pub upload_limit_mb: u32,
-    /// The game folder that staged files get copied into. Defaults to `data_dir`, which is
-    /// where the container mounts the server.
+    /// The game folder that staged files get copied into — the one that contains `csgo/`.
+    ///
+    /// For the csgo-server container the host directory is mounted at `/home/csgo/server`
+    /// and the game itself lives in `serverfiles` inside it, so the default is
+    /// `<data_dir>/serverfiles`. Pointing this at the mount root instead is the mistake that
+    /// quietly installs maps nobody can load, so `arm doctor` checks it.
     pub game_dir: PathBuf,
     /// How long to wait after a restart for the server to answer before rolling back.
     pub apply_verify_secs: u64,
@@ -251,7 +255,7 @@ impl Config {
         let game_dir = raw
             .game_dir
             .map(PathBuf::from)
-            .unwrap_or_else(|| data_dir.clone());
+            .unwrap_or_else(|| data_dir.join("serverfiles"));
 
         Ok(Config {
             listen,
