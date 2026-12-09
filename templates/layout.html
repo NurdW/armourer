@@ -22,6 +22,7 @@
         <a href="/notes">Notes</a>
         <a href="/players">Players</a>
         {% if is_admin %}<a href="/users">Users</a>{% endif %}
+        {% if is_admin %}<a href="/settings">Settings</a>{% endif %}
       </nav>
       <form method="post" action="/logout" class="signout">
         <input type="hidden" name="csrf" value="{{ csrf }}">

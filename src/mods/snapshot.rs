@@ -74,10 +74,7 @@ pub fn plan(game_dir: &Path) -> Result<Plan> {
 
     // The host-provided config folder sits next to the game folder: for a csgo-server
     // container that is `<mount>/config` while the game is `<mount>/serverfiles`.
-    let host_config = game_dir
-        .parent()
-        .map(|parent| parent.join("config"))
-        .unwrap_or_else(|| game_dir.join("config"));
+    let host_config = crate::mods::inventory::host_config_dir(game_dir);
     for path in files_in(&host_config, &[]) {
         let inside = path.strip_prefix(&host_config).unwrap_or(&path);
         add(path.clone(), format!("host-config/{}", inside.display()));

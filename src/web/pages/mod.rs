@@ -10,6 +10,7 @@ pub mod notes;
 pub mod players;
 pub mod requests;
 pub mod server;
+pub mod settings;
 pub mod upload;
 pub mod users;
 

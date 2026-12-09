@@ -11,6 +11,18 @@ use crate::db::Db;
 use crate::error::Result;
 use crate::mods::maps;
 
+/// The host-provided config folder next to the game folder.
+///
+/// For a csgo-server container the mount is `<mount>` and the game is `<mount>/serverfiles`,
+/// so the folder the entrypoint reads is `<mount>/config`. This is the one place that knows
+/// where it is: two guesses about it means one of them writes where nobody looks.
+pub fn host_config_dir(game_dir: &Path) -> PathBuf {
+    game_dir
+        .parent()
+        .map(|parent| parent.join("config"))
+        .unwrap_or_else(|| game_dir.join("config"))
+}
+
 /// A SourceMod plugin or extension file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plugin {

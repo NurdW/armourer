@@ -10,5 +10,6 @@ pub mod maps;
 pub mod queue;
 pub mod requests;
 pub mod safepath;
+pub mod settings;
 pub mod snapshot;
 pub mod stage;

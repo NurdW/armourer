@@ -1,0 +1,45 @@
+{% extends "layout.html" %}
+{% block title %}Settings — Armourer{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Settings</h1>
+  <p class="muted">Five things you may change here. Everything else lives in
+    <span class="mono">/etc/armourer/armourer.toml</span> and the container's env file, where
+    someone has to think about it before editing.</p>
+
+  <h2>Server settings</h2>
+  <p class="muted">Saved to <span class="mono">{{ file }}</span>. The container copies that
+    file in and runs it last, so these win over its own defaults — and they survive a restart,
+    which is the point.</p>
+  <form method="post" action="/settings">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for field in fields %}
+    <label>
+      {{ field.label }}
+      {% if field.numeric %}
+      <input name="{{ field.key }}" value="{{ field.value }}" inputmode="numeric">
+      {% else %}
+      <input name="{{ field.key }}" value="{{ field.value }}" maxlength="64">
+      {% endif %}
+      <span class="muted small">{{ field.hint }}</span>
+    </label>
+    {% endfor %}
+    <button type="submit">Save</button>
+  </form>
+
+  <h2>What armourer is pointed at</h2>
+  <table>
+    <tbody>
+      {% for fact in facts %}
+      <tr>
+        <td class="muted">{{ fact.0 }}</td>
+        <td class="mono">{{ fact.1 }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Passwords, keys and webhook addresses are never shown here, not even a few
+    characters of them — a page that shows two characters of a secret is a page someone
+    screenshots.</p>
+</section>
+{% endblock %}

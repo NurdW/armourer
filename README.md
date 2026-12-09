@@ -35,6 +35,10 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
   the maps the rotation plays, and which request each one came from. Read-only: the rotation
   file is rewritten by the container on every start, so editing it from here would be a button
   that quietly does nothing.
+- **Settings page** — five server settings you may change (name, slots, map group, game type,
+  game mode), written into the one file the container is built to append. Everything else is
+  shown read-only, and secrets are reported as `set` or `not set` — never as characters of the
+  secret.
 - **Notes page** — small notices with an audience. Anyone signed in can post; only admins can
   pin one or write it for admins only, and admin-only notes are filtered out in the query.
 - **`arm doctor`** — fourteen checks that say what is wrong with an install and how to fix it.

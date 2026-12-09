@@ -68,6 +68,12 @@ The request half: players ask, admins decide, and the server gets the map — wi
   newest backup now needs a tick-box, because that one is the last way back. `arm backup
   --unpack <id> --into <folder>` unpacks a snapshot somewhere you choose — never over the live
   game folder, because that is a decision for a person at a keyboard.
+- **Settings page.** Five cvars an admin may change from a browser — server name, player slots,
+  map group, game type, game mode — written into `config/server.custom.cfg`, the file the
+  container already copies in and execs last, so they survive a restart. Values are validated
+  per field (a quote or a semicolon is refused, because that is how a settings page becomes a
+  console), and a cvar someone wrote by hand in the same file is left alone. The rest of the
+  config is shown read-only with secrets reported as `set` / `not set`.
 - **Notes page.** Small notices with an audience — restart times, the rules, "bring your own
   mic". Anyone signed in can post; only admins can pin one or write it for admins only, and an
   admin-only note is filtered out of the query, so it never reaches a player's page even by
