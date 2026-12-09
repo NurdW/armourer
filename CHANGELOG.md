@@ -3,9 +3,11 @@
 Everything notable, newest first. The format is the one on keepachangelog.com: `Added` for
 new things, `Fixed` for things that were broken, `Changed` for things that work differently.
 
-## Unreleased
+## [0.2.0] — the request half, and the rest of the pages
 
-The request half: players ask, admins decide, and the server gets the map — with a way back.
+Players ask, admins decide, and the server gets the map — with a way back. Plus the pages that
+were left on the list: installed, notes, settings, in-game admins, snapshots, and the two
+command-line tools that used to apologise.
 
 ### Added
 
