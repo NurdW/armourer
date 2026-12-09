@@ -85,6 +85,10 @@ The request half: players ask, admins decide, and the server gets the map — wi
   per field (a quote or a semicolon is refused, because that is how a settings page becomes a
   console), and a cvar someone wrote by hand in the same file is left alone. The rest of the
   config is shown read-only with secrets reported as `set` / `not set`.
+- **The installer works out the game folder.** It now writes `game_dir` explicitly, choosing
+  `<data_dir>/serverfiles` for a csgo-server container and `<data_dir>` for a flat install, and
+  warns when neither looks right instead of letting the copy land somewhere the server never
+  reads.
 - **Two more doctor checks.** The settings page and the in-game admin page write files into the
   game mount; `arm doctor` now says so up front when those folders are missing or read-only,
   instead of that surfacing as a permission error on a web form.

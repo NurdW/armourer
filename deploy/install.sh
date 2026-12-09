@@ -255,6 +255,19 @@ install_config() {
 		cp -p "$dest" "${dest}.bak.$(date +%s)"
 		step "kept the old one as a .bak file next to it"
 	fi
+	# Where the game actually lives. The mount root is not it: for a csgo-server container the
+	# game is in `serverfiles` inside the mount, and copying a map to the wrong one of these
+	# succeeds and does nothing, which is a miserable thing to debug at night.
+	if [[ -d "$DATA_DIR/serverfiles/csgo" ]]; then
+		GAME_DIR="$DATA_DIR/serverfiles"
+	elif [[ -d "$DATA_DIR/csgo" ]]; then
+		GAME_DIR="$DATA_DIR"
+	else
+		GAME_DIR="$DATA_DIR/serverfiles"
+		warn "neither $DATA_DIR/serverfiles/csgo nor $DATA_DIR/csgo exists yet; assuming $GAME_DIR (arm doctor will complain if that is wrong)"
+	fi
+	say "game folder: $GAME_DIR"
+
 	local rendered
 	rendered="$(
 		sed \
@@ -263,6 +276,7 @@ install_config() {
 			-e "s|^state_dir = .*|state_dir = \"${STATE_DIR}\"|" \
 			-e "s|^env_file = .*|env_file = \"${ENV_FILE}\"|" \
 			-e "s|^container_unit = .*|container_unit = \"${UNIT}\"|" \
+			-e "s|^# game_dir = .*|game_dir = \"${GAME_DIR}\"|" \
 			-e "s|^# trusted_proxies = .*|trusted_proxies = [\"127.0.0.0/8\", \"::1/128\"]|" \
 			"$src"
 	)"
