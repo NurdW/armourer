@@ -68,6 +68,11 @@ The request half: players ask, admins decide, and the server gets the map — wi
   newest backup now needs a tick-box, because that one is the last way back. `arm backup
   --unpack <id> --into <folder>` unpacks a snapshot somewhere you choose — never over the live
   game folder, because that is a decision for a person at a keyboard.
+- **"Apply when the server is empty".** A staged change can be queued for the moment the last
+  player logs off instead of restarting in the middle of a round. The wait is bounded —
+  `apply_when_empty_minutes`, an hour by default — and when it runs out the change stays
+  `staged`, the wait is deleted, and the admin who asked gets a message. A cancel button works
+  mid-wait, and the request page shows roughly how many minutes are left.
 - **In-game admin list page.** SourceMod's `admins.cfg` edited from the browser: add by SteamID
   (shape-checked, because a typo is a silent "not an admin"), remove, flags, and the exact file
   it will write shown before it writes. It refuses to remove the last admin, keeps the comments

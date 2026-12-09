@@ -524,3 +524,168 @@ async fn the_backups_page_shows_snapshots_and_which_ones_retention_will_take() {
     );
     assert!(page.text().contains("Snapshots"));
 }
+
+/// The same snapshot with someone on the server.
+fn status_busy() -> Snapshot {
+    let mut snapshot = status_up();
+    snapshot.status.players = vec![armourer::game::Player {
+        name: "Timmy".into(),
+        steamid: Some("STEAM_0:1:1".into()),
+        score: 0,
+        seconds_on_server: 12,
+    }];
+    snapshot
+}
+
+fn waits(test: &Test) -> Vec<i64> {
+    armourer::mods::queue::waits(&test.state.db)
+        .unwrap()
+        .into_iter()
+        .map(|wait| wait.request_id)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_staged_request_can_be_queued_for_when_the_server_empties() {
+    let test = setup().await;
+    let id = staged_request(&test, "de_queued", None);
+    let response = post(&test, &format!("/requests/{id}/wait-empty")).await;
+    response.assert_status_ok();
+    assert_eq!(waits(&test), vec![id], "it is on the list");
+    assert_eq!(
+        requests::by_id(&test.state.db, id).unwrap().status,
+        requests::Status::Staged,
+        "queueing applies nothing yet"
+    );
+    assert!(
+        !test.game.join("csgo/maps/de_queued.bsp").exists(),
+        "and no files moved"
+    );
+
+    let page = test
+        .server
+        .get(&format!("/requests/{id}"))
+        .add_header("cookie", format!("armourer_session={}", test.session))
+        .await;
+    assert!(
+        page.text().contains("waiting for the server to empty"),
+        "the page says what it is doing"
+    );
+}
+
+#[tokio::test]
+async fn a_request_that_is_not_staged_cannot_be_queued() {
+    let test = setup().await;
+    let id = requests::create(
+        &test.state.db,
+        requests::Kind::Other,
+        "de_not_staged",
+        "a request that was never staged",
+        None,
+        users::by_username(&test.state.db, "boss")
+            .unwrap()
+            .unwrap()
+            .id,
+    )
+    .unwrap()
+    .id;
+    let response = post(&test, &format!("/requests/{id}/wait-empty")).await;
+    response.assert_status_bad_request();
+    assert!(waits(&test).is_empty());
+}
+
+#[tokio::test]
+async fn the_waiter_waits_while_anyone_is_on_and_applies_the_moment_they_leave() {
+    let test = setup().await;
+    let id = staged_request(&test, "de_late", None);
+    post(&test, &format!("/requests/{id}/wait-empty")).await;
+
+    // Someone is still playing: nothing happens.
+    test.state.cache.store(status_busy(), vec![]).await;
+    armourer::web::waiter::tick(&test.state).await;
+    assert_eq!(waits(&test), vec![id], "still waiting");
+    assert!(!test.game.join("csgo/maps/de_late.bsp").exists());
+
+    // The last player logs off, and a moment later the apply's restart lands and the server
+    // answers again with a newer start time — which is what "came back" means.
+    test.state.cache.store(status_up(), vec![]).await;
+    let cache = test.state.cache.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        let mut back = status_up();
+        back.started_at = Some("a-fresher-start".into());
+        cache.store(back, vec![]).await;
+    });
+    armourer::web::waiter::tick(&test.state).await;
+    assert!(waits(&test).is_empty(), "the wait is finished");
+    assert!(
+        test.game.join("csgo/maps/de_late.bsp").exists(),
+        "the change went on when the server emptied"
+    );
+    assert_eq!(
+        requests::by_id(&test.state.db, id).unwrap().status,
+        requests::Status::Applied
+    );
+}
+
+#[tokio::test]
+async fn a_wait_that_runs_out_leaves_the_change_staged_and_says_so() {
+    let test = setup().await;
+    let id = staged_request(&test, "de_never", None);
+    post(&test, &format!("/requests/{id}/wait-empty")).await;
+    // Force the deadline into the past rather than waiting an hour in a test.
+    test.state
+        .db
+        .conn
+        .lock()
+        .unwrap()
+        .execute(
+            "UPDATE apply_waits SET expires_at = ?1 WHERE request_id = ?2",
+            rusqlite::params![armourer::db::ids::now_plus_minutes(-1), id],
+        )
+        .unwrap();
+
+    armourer::web::waiter::tick(&test.state).await;
+    assert!(waits(&test).is_empty(), "the expired wait is off the list");
+    assert_eq!(
+        requests::by_id(&test.state.db, id).unwrap().status,
+        requests::Status::Staged,
+        "expiry cancels; it does not force the change through"
+    );
+    assert!(!test.game.join("csgo/maps/de_never.bsp").exists());
+    let actions: Vec<String> = test
+        .state
+        .db
+        .conn
+        .lock()
+        .unwrap()
+        .prepare("SELECT action FROM actions WHERE action = 'request.wait.expired'")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .flatten()
+        .collect();
+    assert_eq!(
+        actions.len(),
+        1,
+        "the admin who asked is told, and it is written down"
+    );
+}
+
+#[tokio::test]
+async fn stopping_the_wait_is_a_plain_cancel() {
+    let test = setup().await;
+    let id = staged_request(&test, "de_cancelled", None);
+    post(&test, &format!("/requests/{id}/wait-empty")).await;
+    let response = post(&test, &format!("/requests/{id}/cancel-wait")).await;
+    response.assert_status_ok();
+    assert!(waits(&test).is_empty());
+    assert_eq!(
+        requests::by_id(&test.state.db, id).unwrap().status,
+        requests::Status::Staged
+    );
+
+    // Cancelling something that was not waiting is a mistake worth reporting.
+    let twice = post(&test, &format!("/requests/{id}/cancel-wait")).await;
+    twice.assert_status_bad_request();
+}

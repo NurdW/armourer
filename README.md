@@ -28,6 +28,10 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
   not their names.
 - **Apply and roll back** — back up, copy in, restart, wait for the server to answer again.
   If it does not answer, the backup goes straight back. One button undoes an apply.
+- **Apply when the server is empty** — an admin says now, it goes on when the last player logs
+  off. The wait is bounded (an hour by default) and on expiry the change stays staged and the
+  admin who asked is told, because an unbounded wait is a change that never happens while
+  everyone believes it is coming.
 - **Backups page** — every backup taken, what it was for, and a button to put one back. Whole
   snapshots from `arm backup` are listed alongside, with the ones retention is about to delete
   marked in advance, and the newest one refusing to be thrown away without a second thought.

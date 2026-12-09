@@ -99,13 +99,29 @@
   {% if can_apply %}
   <div class="admin-box">
     <h2>Put it on the server</h2>
+    {% match wait_minutes %}
+    {% when Some with (left) %}
+    <p><span class="pill good">waiting for the server to empty</span>
+      about {{ left }} minute(s) left before I give up and leave it staged.</p>
+    <form method="post" action="/requests/{{ request.id }}/cancel-wait" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="small">Stop waiting</button>
+    </form>
+    {% when None %}
     <form method="post" action="/requests/{{ request.id }}/apply" class="row"
           data-confirm="This copies files into the game folder and restarts the server. Go ahead?">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit" class="good">Apply now</button>
     </form>
+    <form method="post" action="/requests/{{ request.id }}/wait-empty" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Apply when the server is empty</button>
+    </form>
     <p class="muted">Whatever is at those paths now is backed up first, and the backup goes
-      straight back if the server does not come up.</p>
+      straight back if the server does not come up. "When empty" waits up to
+      {{ wait_minutes_allowed }} minutes for the last player to log off, then gives up and
+      tells you.</p>
+    {% endmatch %}
   </div>
   {% endif %}
 

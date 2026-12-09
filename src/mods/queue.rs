@@ -359,3 +359,77 @@ async fn changelevel_if_we_can(flow: &Flow<'_>, files: &[stage::StagedFile]) {
         tracing::warn!(%err, map, "installed the map but could not changelevel to it");
     }
 }
+
+// --- waiting for the server to empty ---------------------------------------
+
+/// A staged change that is waiting for the last player to log off.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wait {
+    pub request_id: i64,
+    pub requested_by: Option<i64>,
+    pub created_at: String,
+    pub expires_at: String,
+}
+
+/// Ask for a staged request to be applied as soon as the server is empty.
+///
+/// The wait has an end. An open-ended one is how a change ends up never happening while
+/// everyone believes it is queued.
+pub fn wait_for_empty(
+    db: &Db,
+    request_id: i64,
+    requested_by: Option<i64>,
+    minutes: u32,
+) -> crate::error::Result<Wait> {
+    let request = requests::by_id(db, request_id)?;
+    if request.status != requests::Status::Staged {
+        return Err(crate::error::Error::invalid(
+            "only a staged request can wait for the server to empty",
+        ));
+    }
+    let now = crate::db::ids::now();
+    let expires = crate::db::ids::now_plus_minutes(minutes as i64);
+    let conn = db.conn.lock().expect("db lock poisoned");
+    conn.execute(
+        "INSERT INTO apply_waits(request_id, requested_by, created_at, expires_at)
+         VALUES(?1,?2,?3,?4)
+         ON CONFLICT(request_id) DO UPDATE SET requested_by = ?2, created_at = ?3, expires_at = ?4",
+        rusqlite::params![request_id, requested_by, now, expires],
+    )?;
+    Ok(Wait {
+        request_id,
+        requested_by,
+        created_at: now,
+        expires_at: expires,
+    })
+}
+
+pub fn waits(db: &Db) -> crate::error::Result<Vec<Wait>> {
+    let conn = db.conn.lock().expect("db lock poisoned");
+    let mut stmt = conn.prepare(
+        "SELECT request_id, requested_by, created_at, expires_at FROM apply_waits ORDER BY created_at",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok(Wait {
+            request_id: row.get(0)?,
+            requested_by: row.get(1)?,
+            created_at: row.get(2)?,
+            expires_at: row.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<std::result::Result<Vec<_>, rusqlite::Error>>()?)
+}
+
+pub fn stop_waiting(db: &Db, request_id: i64) -> crate::error::Result<bool> {
+    let conn = db.conn.lock().expect("db lock poisoned");
+    Ok(conn.execute(
+        "DELETE FROM apply_waits WHERE request_id = ?1",
+        [request_id],
+    )? > 0)
+}
+
+/// Minutes left on a wait, or None if it has already run out.
+/// Minutes left on a wait, or `None` once it has run out.
+pub fn minutes_left(wait: &Wait) -> Option<i64> {
+    crate::db::ids::minutes_until(&wait.expires_at).filter(|left| *left >= 0)
+}

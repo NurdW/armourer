@@ -22,6 +22,20 @@ pub fn now_plus_hours(hours: i64) -> String {
     format_rfc3339(dt)
 }
 
+/// `now()` plus some minutes, for short-lived deadlines like "apply when empty, but not
+/// after an hour".
+pub fn now_plus_minutes(minutes: i64) -> String {
+    let dt = time::OffsetDateTime::now_utc() + time::Duration::minutes(minutes);
+    format_rfc3339(dt)
+}
+
+/// Minutes from now until an RFC 3339 timestamp, negative once it has passed.
+pub fn minutes_until(text: &str) -> Option<i64> {
+    use time::format_description::well_known::Rfc3339;
+    let then = time::OffsetDateTime::parse(text, &Rfc3339).ok()?;
+    Some((then - time::OffsetDateTime::now_utc()).whole_minutes())
+}
+
 fn format_rfc3339(dt: time::OffsetDateTime) -> String {
     use time::format_description::well_known::Rfc3339;
     dt.format(&Rfc3339)

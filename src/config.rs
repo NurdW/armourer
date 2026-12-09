@@ -65,6 +65,9 @@ pub struct Config {
     /// How many automatic `arm backup` snapshots to keep before the oldest is deleted. A
     /// snapshot someone gave a `--label` never counts against this.
     pub snapshot_keep: usize,
+    /// How long "apply when the server is empty" is willing to wait before giving up and
+    /// telling the admin who asked.
+    pub apply_when_empty_minutes: u32,
     pub sudo_path: PathBuf,
     /// Where `systemctl` lives. Only worth a key because it differs between distributions.
     pub systemctl_path: PathBuf,
@@ -96,6 +99,7 @@ struct Raw {
     apply_verify_secs: Option<u64>,
     snapshot_max_mb: Option<u64>,
     snapshot_keep: Option<usize>,
+    apply_when_empty_minutes: Option<u32>,
     sudo_path: Option<String>,
     systemctl_path: Option<String>,
     steam_web_api_key: Option<String>,
@@ -284,6 +288,7 @@ impl Config {
             apply_verify_secs: raw.apply_verify_secs.unwrap_or(45),
             snapshot_max_mb: raw.snapshot_max_mb.unwrap_or(2048),
             snapshot_keep: raw.snapshot_keep.unwrap_or(5),
+            apply_when_empty_minutes: raw.apply_when_empty_minutes.unwrap_or(60),
             sudo_path: PathBuf::from(raw.sudo_path.unwrap_or_else(|| "/usr/bin/sudo".into())),
             systemctl_path: PathBuf::from(
                 raw.systemctl_path

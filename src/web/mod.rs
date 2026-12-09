@@ -7,6 +7,7 @@ pub mod headers;
 pub mod html;
 pub mod limiter;
 pub mod pages;
+pub mod waiter;
 
 use std::sync::Arc;
 
@@ -118,6 +119,11 @@ pub fn router(state: AppState) -> Router {
         .route("/requests/{id}/stage", post(pages::apply::stage_now))
         .route("/requests/{id}/apply", post(pages::apply::apply_now))
         .route("/requests/{id}/rollback", post(pages::apply::rollback))
+        .route("/requests/{id}/wait-empty", post(pages::apply::wait_empty))
+        .route(
+            "/requests/{id}/cancel-wait",
+            post(pages::apply::cancel_wait),
+        )
         // An upload gets its own body limit: it is the one place a big body is expected, and
         // it is refused before the body is read rather than after.
         .merge(

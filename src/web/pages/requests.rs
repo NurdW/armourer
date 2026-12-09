@@ -13,6 +13,15 @@ use crate::web::extract::{Admin, Authed};
 use crate::web::html::Page;
 use crate::web::pages::chrome;
 
+/// Minutes left on a "apply when empty" wait for this request, if there is one.
+fn queue_minutes_left(db: &crate::db::Db, request_id: i64) -> Option<i64> {
+    crate::mods::queue::waits(db)
+        .ok()?
+        .into_iter()
+        .find(|wait| wait.request_id == request_id)
+        .and_then(|wait| crate::mods::queue::minutes_left(&wait))
+}
+
 #[derive(Template)]
 #[template(path = "requests/list.html")]
 struct ListPage {
@@ -58,6 +67,10 @@ struct DetailPage {
     can_fetch: bool,
     can_apply: bool,
     can_rollback: bool,
+    /// Minutes left if this request is waiting for the server to empty; None when it is not.
+    wait_minutes: Option<i64>,
+    /// The ceiling an admin can ask for, so the page can state it before they click.
+    wait_minutes_allowed: u32,
     /// What is sitting in the staging folder waiting to be applied.
     staged: Vec<StagedRow>,
     /// "de_nuke" if we can tell which map this request is about, so the page can say whether
@@ -302,6 +315,8 @@ fn build(
         map_installed: crate::mods::maps::map_name_in(&request.title)
             .or_else(|| crate::mods::maps::map_name_in(&request.why))
             .is_some_and(|name| crate::mods::maps::is_installed(&state.config.game_dir, &name)),
+        wait_minutes: queue_minutes_left(&state.db, request.id),
+        wait_minutes_allowed: state.config.apply_when_empty_minutes,
         staged: crate::mods::apply::staged_files(&state.db, request.id)
             .unwrap_or_default()
             .into_iter()

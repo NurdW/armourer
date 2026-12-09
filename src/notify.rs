@@ -32,6 +32,7 @@ pub const EVENTS: &[&str] = &[
     "request.rejected",
     "request.applied",
     "request.rolled-back",
+    "request.wait.expired",
     "admins.changed",
 ];
 

@@ -21,7 +21,18 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0003_note_titles",
         include_str!("../migrations/0003_note_titles.sql"),
     ),
+    (
+        "0004_apply_waits",
+        include_str!("../migrations/0004_apply_waits.sql"),
+    ),
 ];
+
+/// How many migrations this build knows about. The recorded `schema_version` should equal
+/// this after a migrate, and the test suite asserts against it rather than a hard-coded
+/// number, so adding a migration file never breaks a test.
+pub fn migration_count() -> usize {
+    MIGRATIONS.len()
+}
 
 pub struct Db {
     /// One connection behind a mutex. SQLite is fast enough that a pool would only add

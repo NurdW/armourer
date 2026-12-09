@@ -417,6 +417,8 @@ fn serve(config: Config) -> armourer::error::Result<()> {
             notify,
             control_busy: Arc::new(tokio::sync::Mutex::new(())),
         };
+        // "Apply when the server is empty" needs somebody awake watching for it.
+        tokio::spawn(web::waiter::watch_for_empty(state.clone()));
         web::serve(state).await
     })
 }

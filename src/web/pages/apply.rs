@@ -132,3 +132,65 @@ pub async fn rollback(
         other => board::error_page(&state, &admin.0, id, &other.sentence()),
     }
 }
+
+/// `POST /requests/{id}/wait-empty` — apply it when the last player has gone.
+pub async fn wait_empty(
+    State(state): State<AppState>,
+    admin: Admin,
+    AxumPath(id): AxumPath<i64>,
+) -> Response {
+    let minutes = state.config.apply_when_empty_minutes;
+    match queue::wait_for_empty(&state.db, id, Some(admin.0.user.id), minutes) {
+        Ok(wait) => {
+            crate::web::audit::record(
+                &state.db,
+                Some(admin.0.user.id),
+                "request.wait",
+                &format!("#{id} (up to {minutes} minutes)"),
+            )
+            .ok();
+            board::ok_page(
+                &state,
+                &admin.0,
+                id,
+                &format!(
+                    "It will go on as soon as the server is empty. If nobody logs off within                      {minutes} minutes I will give up and leave it staged — that was the deal,                      not a failure (waiting until {}).",
+                    wait.expires_at
+                ),
+            )
+        }
+        Err(err) => board::error_page(&state, &admin.0, id, &err.to_string()),
+    }
+}
+
+/// `POST /requests/{id}/cancel-wait` — stop waiting; the change stays staged.
+pub async fn cancel_wait(
+    State(state): State<AppState>,
+    admin: Admin,
+    AxumPath(id): AxumPath<i64>,
+) -> Response {
+    match queue::stop_waiting(&state.db, id) {
+        Ok(true) => {
+            crate::web::audit::record(
+                &state.db,
+                Some(admin.0.user.id),
+                "request.wait.cancelled",
+                &format!("#{id}"),
+            )
+            .ok();
+            board::ok_page(
+                &state,
+                &admin.0,
+                id,
+                "Stopped waiting. Nothing has been applied and it is still staged.",
+            )
+        }
+        Ok(false) => board::error_page(
+            &state,
+            &admin.0,
+            id,
+            "that request was not waiting for the server to empty",
+        ),
+        Err(err) => board::error_page(&state, &admin.0, id, &err.to_string()),
+    }
+}

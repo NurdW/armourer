@@ -7,7 +7,12 @@ fn migrations_are_idempotent_and_recorded() {
     db.migrate().unwrap(); // second run must not fail
     // One row per migration file applied, in order. Appending a migration bumps this; nothing
     // else should.
-    assert_eq!(db.meta("schema_version").unwrap().as_deref(), Some("3"));
+    let expected = armourer::db::migration_count().to_string();
+    assert_eq!(
+        db.meta("schema_version").unwrap().as_deref(),
+        Some(expected.as_str()),
+        "every migration file is counted, in order"
+    );
 }
 
 #[test]
