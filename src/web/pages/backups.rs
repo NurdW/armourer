@@ -8,7 +8,7 @@ use axum::extract::{Form, Path, State};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
-use crate::mods::apply;
+use crate::mods::{apply, snapshot};
 use crate::web::AppState;
 use crate::web::audit;
 use crate::web::extract::Admin;
@@ -24,6 +24,22 @@ struct BackupsPage {
     error: Option<String>,
     flash: Option<String>,
     rows: Vec<Row>,
+    /// Whole-server snapshots from `arm backup`, kept apart because putting one back is a
+    /// different and much bigger job than undoing one change.
+    snapshots: Vec<SnapshotRow>,
+    /// How many automatic snapshots survive retention, so the page can warn about the ones
+    /// that will not.
+    keep: usize,
+}
+
+struct SnapshotRow {
+    id: i64,
+    label: String,
+    size_mib: u64,
+    created_at: String,
+    automatic: bool,
+    /// Retention will delete this one the next time a snapshot is taken.
+    prunable: bool,
 }
 
 struct Row {
@@ -53,8 +69,30 @@ fn build(
             restored: backup.restored_at.is_some(),
         })
         .collect();
+    let snapshots = {
+        let keep = state.config.snapshot_keep;
+        let mut automatic_seen = 0usize;
+        snapshot::list(&state.db)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|snap| {
+                let automatic = snap.created_by.is_none();
+                automatic_seen += usize::from(automatic);
+                SnapshotRow {
+                    prunable: automatic && automatic_seen > keep,
+                    id: snap.id,
+                    label: snap.label,
+                    size_mib: snap.size_bytes / (1024 * 1024),
+                    created_at: snap.created_at,
+                    automatic,
+                }
+            })
+            .collect()
+    };
     let (user, is_admin, csrf, _, _) = chrome(Some(&admin.0));
     BackupsPage {
+        snapshots,
+        keep: state.config.snapshot_keep,
         user,
         is_admin,
         csrf,
@@ -155,6 +193,80 @@ pub async fn restore(
         Some(format!(
             "Backup #{id} restored and the server restarted. It may take a moment to answer."
         )),
+    ))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+pub struct DeleteForm {
+    csrf: String,
+    /// Ticked for the newest backup, because that one is the last way back.
+    confirm: Option<String>,
+}
+
+/// `POST /backups/{id}/delete` — throw a backup or a snapshot away for good.
+pub async fn delete(
+    State(state): State<AppState>,
+    admin: Admin,
+    Path(id): Path<i64>,
+    Form(form): Form<DeleteForm>,
+) -> Response {
+    if let Err(response) = admin.0.check_csrf(&form.csrf) {
+        return response;
+    }
+    let kind = match apply::kind_and_newest(&state.db, id) {
+        Ok(Some((kind, newest))) => {
+            if newest && form.confirm.is_none() {
+                return bad(
+                    &state,
+                    &admin,
+                    format!(
+                        "#{id} is the newest thing we have. Throwing it away means there is no way back from what is on the server right now — tick the box if that is what you want."
+                    ),
+                );
+            }
+            kind
+        }
+        Ok(None) => {
+            return bad(
+                &state,
+                &admin,
+                format!("there is no backup #{id} on this machine"),
+            );
+        }
+        Err(err) => return bad(&state, &admin, err.to_string()),
+    };
+    let what = match kind.as_str() {
+        "snapshot" => match snapshot::remove(&state.db, id) {
+            Ok(Some(_)) => Some("Snapshot"),
+            Ok(None) => None,
+            Err(err) => return bad(&state, &admin, err.to_string()),
+        },
+        _ => match apply::remove(&state.db, id) {
+            Ok(Some(_)) => Some("Backup"),
+            Ok(None) => None,
+            Err(err) => return bad(&state, &admin, err.to_string()),
+        },
+    };
+    let Some(what) = what else {
+        return bad(
+            &state,
+            &admin,
+            format!("there is no backup #{id} on this machine"),
+        );
+    };
+    crate::web::audit::record(
+        &state.db,
+        Some(admin.0.user.id),
+        "backup.delete",
+        &format!("#{id} ({})", kind),
+    )
+    .ok();
+    Page(build(
+        &state,
+        &admin,
+        None,
+        Some(format!("{what} #{id} deleted.")),
     ))
     .into_response()
 }

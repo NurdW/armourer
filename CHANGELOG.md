@@ -63,6 +63,11 @@ The request half: players ask, admins decide, and the server gets the map — wi
   someone applied, and nobody ever plays. Each file names the request that asked for it. The
   rotation is read from `csgo/cfg/maplist.cfg`, which is what the server really runs; it is not
   editable yet, because the container rewrites that file at every start.
+- **The backups page grew up.** Whole snapshots are listed with their size and label, the ones
+  retention will delete at the next snapshot are marked before it happens, and deleting the
+  newest backup now needs a tick-box, because that one is the last way back. `arm backup
+  --unpack <id> --into <folder>` unpacks a snapshot somewhere you choose — never over the live
+  game folder, because that is a decision for a person at a keyboard.
 - **Notes page.** Small notices with an audience — restart times, the rules, "bring your own
   mic". Anyone signed in can post; only admins can pin one or write it for admins only, and an
   admin-only note is filtered out of the query, so it never reaches a player's page even by

@@ -3,6 +3,49 @@
 {% block content %}
 <section class="card">
   <h1>Backups</h1>
+
+  <h2>Snapshots</h2>
+  {% if snapshots.is_empty() %}
+  <p class="muted">No whole-server snapshots yet. <span class="mono">arm backup</span> makes
+    one: the plugins, the maps, the host config and the database in a single file.</p>
+  {% else %}
+  <table>
+    <thead>
+      <tr><th>#</th><th>Taken</th><th>Size</th><th>Label</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for snap in snapshots %}
+      <tr>
+        <td class="mono">{{ snap.id }}</td>
+        <td class="mono muted">{{ snap.created_at }}</td>
+        <td>{{ snap.size_mib }} MiB</td>
+        <td>
+          {{ snap.label }}
+          {% if snap.automatic %}{% else %}<span class="pill good">kept by name</span>{% endif %}
+          {% if snap.prunable %}
+          <span class="pill">gone at the next snapshot</span>
+          {% endif %}
+        </td>
+        <td>
+          <form method="post" action="/backups/{{ snap.id }}/delete" class="inline"
+                data-confirm="Delete snapshot #{{ snap.id }} for good?">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="confirm" value="1">
+            <button type="submit" class="small">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <p class="muted">The newest {{ keep }} automatic snapshots are kept; one you gave a
+    <span class="mono">--label</span> stays until you delete it. Putting a snapshot back is done
+    on purpose, with
+    <span class="mono">arm backup --unpack &lt;id&gt; --into &lt;folder&gt;</span>, and then
+    copying the files yourself — it means overwriting a running server.</p>
+
+  <h2>Before each change</h2>
   {% if rows.is_empty() %}
   <p class="muted">Nothing has been applied to the server yet, so there is nothing backed up.</p>
   {% else %}
@@ -23,7 +66,10 @@
           {% endmatch %}
         </td>
         <td class="mono muted">{{ row.created_at }}</td>
-        <td>{% if row.restored %}<span class="pill">put back</span>{% else %}<span class="pill good">on the server</span>{% endif %}</td>
+        <td>
+          {% if row.restored %}<span class="pill">put back</span>{% else %}
+          <span class="pill good">on the server</span>{% endif %}
+        </td>
         <td>
           {% if !row.restored %}
           <form method="post" action="/backups/{{ row.id }}/restore" class="inline"
@@ -34,6 +80,11 @@
           {% else %}
           <span class="muted small">already used</span>
           {% endif %}
+          <form method="post" action="/backups/{{ row.id }}/delete" class="inline"
+                data-confirm="Delete backup #{{ row.id }} for good?">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="small">Delete</button>
+          </form>
         </td>
       </tr>
       {% endfor %}

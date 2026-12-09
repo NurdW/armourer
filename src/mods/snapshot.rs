@@ -238,6 +238,21 @@ pub fn prune(db: &Db, keep: usize) -> Result<Vec<PathBuf>> {
     Ok(removed)
 }
 
+/// Throw a snapshot away, file and row together.
+pub fn remove(db: &Db, id: i64) -> Result<Option<Snapshot>> {
+    let found = list(db)?.into_iter().find(|snapshot| snapshot.id == id);
+    let Some(snapshot) = found else {
+        return Ok(None);
+    };
+    if let Some(dir) = snapshot.path.parent() {
+        std::fs::remove_dir_all(dir)
+            .map_err(|e| Error::Io(e).context(format!("could not delete {}", dir.display())))?;
+    }
+    let conn = db.conn.lock().expect("db lock poisoned");
+    conn.execute("DELETE FROM backups WHERE id = ?1", [id])?;
+    Ok(Some(snapshot))
+}
+
 /// Unpack a snapshot into `dest` (which must not exist yet). Returns the names it wrote.
 ///
 /// Every entry goes through the same checks as any other archive this program opens, so a

@@ -65,6 +65,7 @@ data_dir = "{root}"
 state_dir = "{state}"
 game_dir = "{game}"
 apply_verify_secs = 1
+snapshot_keep = 2
 container_unit = "csgo"
 env_file = "/dev/null"
 "#,
@@ -455,4 +456,71 @@ async fn only_a_staged_request_can_be_applied() {
         response.text().contains("nothing staged"),
         "it says what to do first"
     );
+}
+
+#[tokio::test]
+async fn the_newest_backup_needs_a_second_thought_before_it_is_deleted() {
+    let test = setup().await;
+    let id = staged_request(&test, "de_too_new", None);
+    let cache = test.state.cache.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        cache.store(status_up(), vec![]).await;
+    });
+    post(&test, &format!("/requests/{id}/apply")).await;
+    let backup = apply::for_request(&test.state.db, id).unwrap()[0].clone();
+
+    let refused = test
+        .server
+        .post(&format!("/backups/{}/delete", backup.id))
+        .add_header("cookie", format!("armourer_session={}", test.session))
+        .form(&[("csrf", test.csrf.as_str())])
+        .await;
+    refused.assert_status_bad_request();
+    assert!(
+        refused.text().contains("no way back"),
+        "it explains why it said no: {}",
+        refused.text()
+    );
+    assert!(backup.path.exists(), "refusing deletes nothing");
+
+    let deleted = test
+        .server
+        .post(&format!("/backups/{}/delete", backup.id))
+        .add_header("cookie", format!("armourer_session={}", test.session))
+        .form(&[("csrf", test.csrf.as_str()), ("confirm", "1")])
+        .await;
+    deleted.assert_status_ok();
+    assert!(
+        !backup.path.exists(),
+        "the saved files go as well as the row"
+    );
+    assert!(apply::by_id(&test.state.db, backup.id).unwrap().is_none());
+}
+
+#[tokio::test]
+async fn the_backups_page_shows_snapshots_and_which_ones_retention_will_take() {
+    let test = setup().await;
+    for _ in 0..4 {
+        armourer::mods::snapshot::take(
+            &test.state.db,
+            &test.state.config.state_dir,
+            &test.state.config.game_dir,
+            None,
+            None,
+            1024 * 1024 * 1024,
+        )
+        .unwrap();
+    }
+    let page = test
+        .server
+        .get("/backups")
+        .add_header("cookie", format!("armourer_session={}", test.session))
+        .await;
+    page.assert_status_ok();
+    assert!(
+        page.text().contains("gone at the next snapshot"),
+        "the two that retention will delete are marked, so nothing vanishes by surprise"
+    );
+    assert!(page.text().contains("Snapshots"));
 }

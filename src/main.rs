@@ -69,9 +69,15 @@ enum Command {
         /// Label to remember it by; a named snapshot is never deleted by retention
         #[arg(long)]
         label: Option<String>,
-        /// How many automatic snapshots to keep
-        #[arg(long, default_value_t = 5)]
-        keep: usize,
+        /// How many automatic snapshots to keep (default: snapshot_keep from the config)
+        #[arg(long)]
+        keep: Option<usize>,
+        /// Unpack a snapshot into a folder you name, instead of making one
+        #[arg(long, value_name = "ID")]
+        unpack: Option<i64>,
+        /// Where to unpack it; the folder must not already have files in it
+        #[arg(long, value_name = "DIR", requires = "unpack")]
+        into: Option<PathBuf>,
         /// List the snapshots instead of making one
         #[arg(long)]
         list: bool,
@@ -139,7 +145,20 @@ fn dispatch(cli: &Cli) -> armourer::error::Result<()> {
         Command::User { action } => user(&config, action),
         Command::Migrate => migrate(&config),
         Command::Apply { dry_run, ids } => apply(&config, *dry_run, ids),
-        Command::Backup { label, keep, list } => backup(&config, label.as_deref(), *keep, *list),
+        Command::Backup {
+            label,
+            keep,
+            list,
+            unpack,
+            into,
+        } => backup(
+            &config,
+            label.as_deref(),
+            *keep,
+            *list,
+            *unpack,
+            into.as_deref(),
+        ),
         Command::Maps { json } => maps(&config, *json),
         Command::Doctor { .. } => unreachable!("handled before the config is loaded"),
     }
@@ -149,11 +168,29 @@ fn dispatch(cli: &Cli) -> armourer::error::Result<()> {
 fn backup(
     config: &Config,
     label: Option<&str>,
-    keep: usize,
+    keep: Option<usize>,
     list: bool,
+    unpack: Option<i64>,
+    into: Option<&std::path::Path>,
 ) -> armourer::error::Result<()> {
     use armourer::mods::snapshot;
+    let keep = keep.unwrap_or(config.snapshot_keep);
     let db = open_db(config)?;
+    if let (Some(id), Some(dest)) = (unpack, into) {
+        // Unpacking goes where you point it and nowhere else. Putting an old snapshot back
+        // over a running server is a decision for a person, not a keystroke away.
+        let snapshots = snapshot::list(&db)?;
+        let snapshot = snapshots
+            .into_iter()
+            .find(|snapshot| snapshot.id == id)
+            .ok_or_else(|| Error::Invalid(format!("there is no snapshot number {id}")))?;
+        let written = snapshot::unpack(&snapshot.path, dest)?;
+        println!("unpacked {} file(s) into {}", written.len(), dest.display());
+        for name in written {
+            println!("  {name}");
+        }
+        return Ok(());
+    }
     if list {
         let snapshots = snapshot::list(&db)?;
         if snapshots.is_empty() {

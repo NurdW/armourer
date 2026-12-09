@@ -94,6 +94,7 @@ pub fn router(state: AppState) -> Router {
         .route("/notes/{id}/delete", post(pages::notes::remove))
         .route("/backups", get(pages::backups::page))
         .route("/backups/{id}/restore", post(pages::backups::restore))
+        .route("/backups/{id}/delete", post(pages::backups::delete))
         .route("/users", get(pages::users::page))
         .route("/users/invite", post(pages::users::invite))
         .route("/users/password", post(pages::users::password))

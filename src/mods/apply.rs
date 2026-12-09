@@ -13,6 +13,8 @@
 
 use std::path::{Path, PathBuf};
 
+use rusqlite::OptionalExtension;
+
 use crate::db::Db;
 use crate::db::ids;
 use crate::error::{Error, Result};
@@ -98,6 +100,40 @@ pub fn backup(
         created_at,
         restored_at: None,
     })
+}
+
+/// What a backup row is (`files` or `snapshot`) and whether it is the newest one we hold.
+///
+/// The newest one gets special treatment on the page: throwing it away means there is no way
+/// back from whatever is on the server right now, so it takes an extra tick-box.
+pub fn kind_and_newest(db: &Db, id: i64) -> Result<Option<(String, bool)>> {
+    let conn = db.conn.lock().expect("db lock poisoned");
+    let found = conn
+        .query_row(
+            "SELECT kind, (SELECT MAX(id) FROM backups) FROM backups WHERE id = ?1",
+            [id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? == id)),
+        )
+        .optional()?;
+    Ok(found)
+}
+
+/// Throw a backup away: the folder it saved and the row that remembered it.
+///
+/// The caller decides *when* this is allowed (the newest backup needs an extra tick-box), so
+/// this stays a plain delete.
+pub fn remove(db: &Db, id: i64) -> Result<Option<Backup>> {
+    let Some(backup) = by_id(db, id)? else {
+        return Ok(None);
+    };
+    if backup.path.is_dir() {
+        std::fs::remove_dir_all(&backup.path).map_err(|e| {
+            Error::Io(e).context(format!("could not delete {}", backup.path.display()))
+        })?;
+    }
+    let conn = db.conn.lock().expect("db lock poisoned");
+    conn.execute("DELETE FROM backups WHERE id = ?1", [id])?;
+    Ok(Some(backup))
 }
 
 /// Copy staged files into the game folder.

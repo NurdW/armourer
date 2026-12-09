@@ -62,6 +62,9 @@ pub struct Config {
     /// The largest `arm backup` snapshot we are willing to write, in MiB. A folder full of
     /// custom maps is gigabytes, and a backup that fills the disk takes the server with it.
     pub snapshot_max_mb: u64,
+    /// How many automatic `arm backup` snapshots to keep before the oldest is deleted. A
+    /// snapshot someone gave a `--label` never counts against this.
+    pub snapshot_keep: usize,
     pub sudo_path: PathBuf,
     /// Where `systemctl` lives. Only worth a key because it differs between distributions.
     pub systemctl_path: PathBuf,
@@ -92,6 +95,7 @@ struct Raw {
     game_dir: Option<String>,
     apply_verify_secs: Option<u64>,
     snapshot_max_mb: Option<u64>,
+    snapshot_keep: Option<usize>,
     sudo_path: Option<String>,
     systemctl_path: Option<String>,
     steam_web_api_key: Option<String>,
@@ -279,6 +283,7 @@ impl Config {
             game_dir,
             apply_verify_secs: raw.apply_verify_secs.unwrap_or(45),
             snapshot_max_mb: raw.snapshot_max_mb.unwrap_or(2048),
+            snapshot_keep: raw.snapshot_keep.unwrap_or(5),
             sudo_path: PathBuf::from(raw.sudo_path.unwrap_or_else(|| "/usr/bin/sudo".into())),
             systemctl_path: PathBuf::from(
                 raw.systemctl_path
