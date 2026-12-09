@@ -1,0 +1,80 @@
+//! Small helpers for identifiers, hashes and timestamps.
+//!
+//! Everything here is deliberately boring: one way to make a timestamp, one way to make a
+//! random token, so nothing in the app invents its own.
+
+use sha2::{Digest, Sha256};
+use uuid::Uuid;
+
+/// Invite codes avoid characters that get confused when read aloud over a game mic:
+/// no 0/O, no 1/I/L.
+const INVITE_ALPHABET: [u8; 32] = *b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+/// Now, as an RFC3339 string in UTC. Every timestamp in the database looks like this.
+pub fn now() -> String {
+    let dt = time::OffsetDateTime::now_utc();
+    format_rfc3339(dt)
+}
+
+/// `now()` plus some hours, for expiry columns.
+pub fn now_plus_hours(hours: i64) -> String {
+    let dt = time::OffsetDateTime::now_utc() + time::Duration::hours(hours);
+    format_rfc3339(dt)
+}
+
+fn format_rfc3339(dt: time::OffsetDateTime) -> String {
+    use time::format_description::well_known::Rfc3339;
+    dt.format(&Rfc3339)
+        .unwrap_or_else(|_| dt.to_string())
+        .to_string()
+}
+
+/// Lowercase hex SHA-256. Used for file digests and for hashing tokens before storing them.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    hex::encode(hasher.finalize())
+}
+
+/// A long random token for sessions. Returned as hex so it is safe in a cookie.
+pub fn random_token() -> String {
+    let mut bytes = [0u8; 32];
+    fill_random(&mut bytes);
+    hex::encode(bytes)
+}
+
+/// A CSRF token. Shorter than a session token but same idea.
+pub fn random_csrf() -> String {
+    Uuid::new_v4().simple().to_string()
+}
+
+/// A one-time invite code like `arm-7HQK-M2XN`.
+pub fn random_invite() -> String {
+    let mut bytes = [0u8; 8];
+    fill_random(&mut bytes);
+    let code: String = bytes
+        .iter()
+        .map(|b| INVITE_ALPHABET[(b >> 3) as usize])
+        .map(char::from)
+        .collect();
+    format!("arm-{}-{}", &code[..4], &code[4..])
+}
+
+/// How an invite code is stored: hashed, so a database dump cannot be used to register.
+/// Case and stray spaces are ignored, because people paste these from Discord.
+pub fn hash_invite(code: &str) -> String {
+    sha256_hex(code.trim().to_uppercase().as_bytes())
+}
+
+fn fill_random(bytes: &mut [u8]) {
+    // uuid v4 is a 122-bit CSPRNG-backed value and is already a dependency; pulling in a
+    // second random crate for a handful of tokens would just add version churn.
+    let mut offset = 0;
+    while offset < bytes.len() {
+        let id = Uuid::new_v4();
+        let src = id.as_bytes();
+        let take = (bytes.len() - offset).min(src.len());
+        bytes[offset..offset + take].copy_from_slice(&src[..take]);
+        offset += take;
+    }
+}
