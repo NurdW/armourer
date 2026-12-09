@@ -5,6 +5,7 @@ pub mod auth;
 pub mod backups;
 pub mod dashboard;
 pub mod logs;
+pub mod notes;
 pub mod players;
 pub mod requests;
 pub mod server;

@@ -86,6 +86,11 @@ pub fn router(state: AppState) -> Router {
             "/players",
             get(pages::players::page).post(pages::players::action),
         )
+        .route("/notes", get(pages::notes::page))
+        .route("/notes/new", post(pages::notes::create))
+        .route("/notes/{id}/edit", post(pages::notes::edit))
+        .route("/notes/{id}/pin", post(pages::notes::pin))
+        .route("/notes/{id}/delete", post(pages::notes::remove))
         .route("/backups", get(pages::backups::page))
         .route("/backups/{id}/restore", post(pages::backups::restore))
         .route("/users", get(pages::users::page))

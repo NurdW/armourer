@@ -5,5 +5,6 @@ pub mod db;
 pub mod error;
 pub mod game;
 pub mod mods;
+pub mod notes;
 pub mod notify;
 pub mod web;

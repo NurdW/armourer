@@ -17,6 +17,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0002_backup_links",
         include_str!("../migrations/0002_backup_links.sql"),
     ),
+    (
+        "0003_note_titles",
+        include_str!("../migrations/0003_note_titles.sql"),
+    ),
 ];
 
 pub struct Db {

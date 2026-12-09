@@ -1,0 +1,66 @@
+{% extends "layout.html" %}
+{% block title %}Notes — Armourer{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Notes</h1>
+  {% if notes.is_empty() %}
+  <p class="muted">No notes yet. Restart times, rules, “bring your own mic” — the things
+    everyone asks in the group chat.</p>
+  {% else %}
+  {% for note in notes %}
+  <article class="note {% if note.pinned %}pinned{% endif %}">
+    <h2>
+      {{ note.title }}
+      {% if note.pinned %}<span class="pill good">pinned</span>{% endif %}
+      {% if note.admins_only %}<span class="pill">admins only</span>{% endif %}
+    </h2>
+    <p class="muted small">
+      {{ note.author_name }} · {{ note.created_at }}{% if note.edited %} · edited{% endif %}
+    </p>
+    <p class="why">{{ note.body }}</p>
+    {% if note.can_edit %}
+    <form method="post" action="/notes/{{ note.id }}/delete" class="inline"
+          data-confirm="Delete “{{ note.title }}” for everyone?">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="small bad">Delete</button>
+    </form>
+    {% endif %}
+    {% if is_admin %}
+    <form method="post" action="/notes/{{ note.id }}/pin" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if note.pinned %}
+      <button type="submit" class="small">Unpin</button>
+      {% else %}
+      <input type="hidden" name="pinned" value="1">
+      <button type="submit" class="small">Pin to the top</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  </article>
+  {% endfor %}
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Write a note</h2>
+  <form method="post" action="/notes/new">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Title
+      <input name="title" maxlength="120" required placeholder="Restart every night at 3am">
+    </label>
+    <label>Text
+      <textarea name="body" rows="5" maxlength="{{ max_body }}" required
+                placeholder="Who it is for, when it happens, what to expect."></textarea>
+    </label>
+    {% if is_admin %}
+    <label class="check">
+      <input type="checkbox" name="admins_only" value="1">
+      Only admins see this
+    </label>
+    {% endif %}
+    <button type="submit">Post it</button>
+  </form>
+  <p class="muted">Everyone signed in can post a note. Only admins can pin one or write it for
+    admins only. Up to {{ max_body }} characters.</p>
+</section>
+{% endblock %}

@@ -158,3 +158,10 @@ button.pressed { border-color: var(--link); color: var(--link); }
 .admin-box h2 { margin-top: 0; }
 
 tr.mine td:first-child { border-left: 3px solid var(--link); }
+
+/* Notes: a pinned one gets a left rule so it reads as "this one matters" without shouting. */
+.note { border-left: 3px solid var(--line, #333); padding-left: 12px; margin: 16px 0; }
+.note.pinned { border-left-color: #4a90d9; }
+.note h2 { margin: 0 0 2px; font-size: 1.05rem; }
+.note p { margin: 4px 0; white-space: pre-wrap; }
+label.check { display: flex; gap: 8px; align-items: center; }

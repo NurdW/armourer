@@ -7,7 +7,7 @@ fn migrations_are_idempotent_and_recorded() {
     db.migrate().unwrap(); // second run must not fail
     // One row per migration file applied, in order. Appending a migration bumps this; nothing
     // else should.
-    assert_eq!(db.meta("schema_version").unwrap().as_deref(), Some("2"));
+    assert_eq!(db.meta("schema_version").unwrap().as_deref(), Some("3"));
 }
 
 #[test]
@@ -24,6 +24,39 @@ fn the_backups_table_knows_which_request_it_belongs_to() {
         .unwrap();
     assert!(columns.contains(&"request_id".to_string()));
     assert!(columns.contains(&"restored_at".to_string()));
+}
+
+#[test]
+fn notes_can_carry_a_title_and_old_ones_survive_the_change() {
+    let db = Db::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let conn = db.conn.lock().unwrap();
+    let columns: Vec<String> = conn
+        .prepare("SELECT name FROM pragma_table_info('notes')")
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert!(columns.contains(&"title".to_string()));
+
+    // A note written before titles existed still reads back, with an empty one rather than a
+    // made-up one.
+    conn.execute(
+        "INSERT INTO users(id,username,display_name,password_hash,role,created_at)
+         VALUES(1,'someone','Someone','x','player','then')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO notes(id,author,body,created_at,updated_at) VALUES(99,1,'an old note','then','then')",
+        [],
+    )
+    .unwrap();
+    let title: String = conn
+        .query_row("SELECT title FROM notes WHERE id = 99", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(title, "");
 }
 
 #[test]

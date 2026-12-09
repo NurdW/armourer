@@ -60,7 +60,18 @@ fn the_database_check_opens_and_migrates() {
     let config = config("");
     let check = doctor::check_db(&config);
     assert!(check.ok, "got: {}", check.detail);
-    assert!(check.detail.contains("schema 2"), "got: {}", check.detail);
+    // Not pinned to a number: this must not need editing every time a migration is added.
+    let version: u32 = check
+        .detail
+        .split("schema ")
+        .nth(1)
+        .unwrap_or_else(|| panic!("no schema version in: {}", check.detail))
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect::<String>()
+        .parse()
+        .unwrap();
+    assert!(version >= 1, "the migrations ran, got {version}");
 }
 
 #[test]

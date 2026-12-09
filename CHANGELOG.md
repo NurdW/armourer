@@ -58,6 +58,11 @@ The request half: players ask, admins decide, and the server gets the map — wi
 - `arm maps` lists what is in the game folder, and a request page says whether the map it asks
   for is already installed. Stock maps ship inside `pak01_0.vpk` and will not appear here;
   custom maps dropped in by armourer do.
+- **Notes page.** Small notices with an audience — restart times, the rules, "bring your own
+  mic". Anyone signed in can post; only admins can pin one or write it for admins only, and an
+  admin-only note is filtered out of the query, so it never reaches a player's page even by
+  accident. Notes grew a title (migration `0003_note_titles`); ones written before it read back
+  with an empty title rather than an invented one.
 - **`arm apply` and `arm backup` are real now.** They used to print "not implemented yet",
   which is the worst kind of command line. `arm apply` runs the same flow the Apply button runs
   — the order of operations now lives in one module both of them call, so the button and the
