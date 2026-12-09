@@ -103,6 +103,40 @@ pub fn read_process_rss_mib(pid: u32) -> Option<u64> {
 }
 
 /// Free and total bytes on the filesystem holding `path`.
+/// The tickrate a server was launched with, pulled out of a `/proc/<pid>/cmdline` buffer.
+///
+/// CS:GO has no console command for the tickrate — it is fixed by `-tickrate 128` at launch —
+/// so when A2S is silent this is the only honest way to show the number people care about.
+pub fn tickrate_from_cmdline(cmdline: &[u8]) -> Option<u32> {
+    let args: Vec<&str> = cmdline
+        .split(|byte| *byte == 0)
+        .filter_map(|arg| std::str::from_utf8(arg).ok())
+        .collect();
+    args.windows(2).find_map(|pair| {
+        let flag = pair[0].trim_start_matches('-');
+        (flag == "tickrate")
+            .then(|| pair[1].parse::<u32>().ok())
+            .flatten()
+    })
+}
+
+/// Find the tickrate of a running server by looking at the command lines in `/proc`.
+pub fn tickrate_of_running_server() -> Option<u32> {
+    let entries = std::fs::read_dir("/proc").ok()?;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if !name.to_string_lossy().chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let path = entry.path().join("cmdline");
+        let cmdline = std::fs::read(&path).unwrap_or_default();
+        if let Some(tickrate) = tickrate_from_cmdline(&cmdline) {
+            return Some(tickrate);
+        }
+    }
+    None
+}
+
 pub fn disk_usage(path: &Path) -> Result<(u64, u64)> {
     let stat = rustix::fs::statvfs(path)
         .map_err(|e| Error::Io(std::io::Error::new(e.kind(), e.to_string())))?;

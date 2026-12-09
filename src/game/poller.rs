@@ -11,6 +11,7 @@ use crate::game::Status;
 use crate::game::a2s;
 use crate::game::control::{Control, UnitState};
 use crate::game::proc::{self, HostMetrics};
+use crate::game::rcon;
 
 pub const POLL_SECONDS: u64 = 5;
 /// One dropped UDP packet is not an outage. Say "down" only after this many failed polls.
@@ -126,12 +127,43 @@ pub fn materially_changed(prev: &Status, next: &Status) -> bool {
 }
 
 /// One poll. Blocking work (systemctl, /proc) runs off the async runtime.
-pub async fn poll_once(config: &Config, control: &Control) -> Snapshot {
+/// How the dashboard learns whether the server is alive.
+///
+/// A2S first, because that is what it is for. If it is silent we ask the server directly over
+/// rcon before declaring it dead: a container whose Steam initialisation failed answers rcon
+/// and not A2S, and "down" on a server full of players destroys the one thing a dashboard is
+/// for. A reading that came from rcon is marked `degraded` so nobody mistakes it for the
+/// normal path.
+pub async fn fetch_status(config: &Config) -> Status {
     let addr = config.resolve_game_addr();
-    let status = match a2s::query_async(addr).await {
+    match a2s::query_async(addr).await {
         Ok(status) => status,
-        Err(err) => Status::down(err.to_string()),
-    };
+        Err(a2s_error) => {
+            let Some(password) = config.rcon_password.as_ref() else {
+                return Status::down(a2s_error.to_string());
+            };
+            match rcon::server_status(addr, password.expose()).await {
+                Ok(mut status) => {
+                    // CS:GO has no console command for the tickrate, so read it off the
+                    // process that is actually running.
+                    if status.tickrate.is_none() {
+                        status.tickrate = proc::tickrate_of_running_server();
+                    }
+                    tracing::warn!(%a2s_error, "a2s is silent; the status page is running on rcon");
+                    status.degraded(format!(
+                        "the usual status query got no answer ({a2s_error}), so this came from                          rcon instead"
+                    ))
+                }
+                Err(rcon_error) => Status::down(format!(
+                    "could not talk to the game server: status query: {a2s_error}; rcon:                      {rcon_error}"
+                )),
+            }
+        }
+    }
+}
+
+pub async fn poll_once(config: &Config, control: &Control) -> Snapshot {
+    let status = fetch_status(config).await;
 
     let unit = control.unit().to_string();
     let control = control.clone();
@@ -169,11 +201,7 @@ pub async fn run(
     let mut cpu_sample: Option<(f64, Instant)> = None;
 
     loop {
-        let addr = config.resolve_game_addr();
-        let status = match a2s::query_async(addr).await {
-            Ok(status) => status,
-            Err(err) => Status::down(err.to_string()),
-        };
+        let status = fetch_status(&config).await;
 
         let (unit_state, pid, started_at) = {
             let control = Arc::clone(&control);

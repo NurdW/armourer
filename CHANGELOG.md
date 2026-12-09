@@ -43,6 +43,13 @@ The request half: players ask, admins decide, and the server gets the map — wi
   the game server's env file, installs the unit, and finishes by running `arm doctor`.
   `--resync` redoes only the password copy after a rotation; `--dry-run` prints everything and
   changes nothing; it will not touch his Caddyfile, only print the block to paste.
+- **Status over rcon when A2S is silent.** If the usual status query gets no answer, armourer
+  asks the server itself with `status` and `sv_tickrate`, and says on the page that the reading
+  is second-hand. Found the hard way: a container whose Steam initialisation failed answers rcon
+  and never answers A2S, so the dashboard was about to call a full server "down". The tickrate
+  comes out of the running process's command line, because CS:GO has no console command for it.
+- rcon now waits past the empty "I heard you" packet Source servers send before the real output,
+  which was returning an empty status and reading it as "no players".
 - armourer now sends its own `Content-Security-Policy`, `X-Content-Type-Options`,
   `X-Frame-Options` and `Referrer-Policy` headers instead of relying on the proxy to add them.
 - `/healthz`, a page with no session that says what protocol armourer thinks a request arrived

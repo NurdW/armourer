@@ -89,3 +89,57 @@ fn cpu_ticks_parse_against_the_real_proc_file() {
     let status = std::fs::read_to_string(format!("/proc/{me}/status")).unwrap();
     assert!(proc::parse_vm_rss(&status).is_some_and(|mib| mib > 0));
 }
+
+/// A `/proc/<pid>/cmdline` buffer is the arguments with NULs between them.
+fn cmdline(args: &[&str]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for arg in args {
+        out.extend_from_slice(arg.as_bytes());
+        out.push(0);
+    }
+    out
+}
+
+#[test]
+fn the_tickrate_comes_from_the_command_line_because_csgo_has_no_command_for_it() {
+    let started = cmdline(&[
+        "/home/csgo/server/srcds_linux",
+        "-game",
+        "csgo",
+        "+map",
+        "de_mirage",
+        "-tickrate",
+        "128",
+        "-console",
+    ]);
+    assert_eq!(proc::tickrate_from_cmdline(&started), Some(128));
+
+    // A single dash is how it is often written inside a wrapper script.
+    assert_eq!(
+        proc::tickrate_from_cmdline(&cmdline(&[
+            "srcds_linux",
+            "-game",
+            "csgo",
+            "-tickrate",
+            "64"
+        ])),
+        Some(64)
+    );
+
+    assert_eq!(
+        proc::tickrate_from_cmdline(&cmdline(&[
+            "srcds_linux",
+            "-game",
+            "csgo",
+            "+map",
+            "de_nuke"
+        ])),
+        None,
+        "no flag means no answer, not a guess"
+    );
+    assert_eq!(
+        proc::tickrate_from_cmdline(&cmdline(&["srcds_linux", "-tickrate"])),
+        None,
+        "a flag with nothing after it is not a tickrate"
+    );
+}

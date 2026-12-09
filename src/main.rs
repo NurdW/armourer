@@ -289,6 +289,7 @@ fn status(json: bool, config: &Config) -> armourer::error::Result<()> {
             serde_json::json!({
                 "up": status.up,
                 "problem": status.problem,
+                "degraded": status.degraded,
                 "hostname": status.hostname,
                 "map": status.map,
                 "players": status.players,
@@ -321,6 +322,9 @@ fn status(json: bool, config: &Config) -> armourer::error::Result<()> {
     println!("game server:  {}", config.resolve_game_addr());
     if status.up {
         println!("server:       {}", status.headline());
+        if let Some(note) = &status.degraded {
+            println!("second-hand:  {note}");
+        }
         println!(
             "tickrate:     {}",
             status

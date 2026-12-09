@@ -215,6 +215,7 @@ fn status_up() -> Snapshot {
             tickrate: Some(128),
             checked_at: "now".into(),
             problem: None,
+            degraded: None,
         },
         metrics: HostMetrics::default(),
         unit: "csgo".into(),

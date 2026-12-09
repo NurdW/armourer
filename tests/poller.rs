@@ -83,6 +83,7 @@ fn status(up: bool, map: &str, players: usize) -> Status {
         tickrate: Some(128),
         checked_at: armourer::db::ids::now(),
         problem: None,
+        degraded: None,
     }
 }
 

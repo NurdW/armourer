@@ -50,6 +50,7 @@ pub fn query(addr: SocketAddr) -> Result<Status> {
         tickrate: tickrate_from_rules(&rules),
         checked_at: crate::db::ids::now(),
         problem: None,
+        degraded: None,
     })
 }
 

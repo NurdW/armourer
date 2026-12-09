@@ -28,6 +28,10 @@ pub struct Status {
     pub checked_at: String,
     /// Why the server looks down, for the dashboard. Never a secret.
     pub problem: Option<String>,
+    /// The server is up, but we could only learn this the hard way — for example A2S is
+    /// silent and we had to ask over rcon. Worth telling an admin, because it means the
+    /// status page is one broken thing away from lying.
+    pub degraded: Option<String>,
 }
 
 impl Status {
@@ -41,6 +45,7 @@ impl Status {
             tickrate: None,
             checked_at: crate::db::ids::now(),
             problem: Some("not checked yet".into()),
+            degraded: None,
         }
     }
 
@@ -49,6 +54,12 @@ impl Status {
             problem: Some(problem.into()),
             ..Status::unknown()
         }
+    }
+
+    /// Mark this reading as second-hand, with the reason.
+    pub fn degraded(mut self, note: impl Into<String>) -> Status {
+        self.degraded = Some(note.into());
+        self
     }
 
     pub fn player_count(&self) -> usize {

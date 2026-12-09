@@ -11,6 +11,9 @@
     {% endmatch %}
     {% match started_at %}{% when Some with (when) %} · up since {{ when }}{% when None %}{% endmatch %}
   </p>
+  {% match status.degraded %}
+  {% when Some with (note) %}<p class="notice">{{ note }}</p>
+  {% when None %}{% endmatch %}
 
   <dl class="facts">
     <div><dt>Map</dt><dd>{{ status.map }}</dd></div>
