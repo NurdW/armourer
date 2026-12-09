@@ -29,6 +29,12 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
 - **Apply and roll back** — back up, copy in, restart, wait for the server to answer again.
   If it does not answer, the backup goes straight back. One button undoes an apply.
 - **Backups page** — every backup taken, what it was for, and a button to put one back.
+- **Installed page** — the maps, plugins and extensions actually in the game folder, which of
+  the maps the rotation plays, and which request each one came from. Read-only: the rotation
+  file is rewritten by the container on every start, so editing it from here would be a button
+  that quietly does nothing.
+- **Notes page** — small notices with an audience. Anyone signed in can post; only admins can
+  pin one or write it for admins only, and admin-only notes are filtered out in the query.
 - **`arm doctor`** — fourteen checks that say what is wrong with an install and how to fix it.
 - **Installer** — `deploy/install.sh` sets up the account, the sudoers rule, the config and
   the systemd unit, then runs the doctor. `--dry-run` shows every step first.

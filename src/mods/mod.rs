@@ -5,6 +5,7 @@
 //! dangerous part is the part you want reviewed twice.
 
 pub mod apply;
+pub mod inventory;
 pub mod maps;
 pub mod queue;
 pub mod requests;

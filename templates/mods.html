@@ -1,0 +1,75 @@
+{% extends "layout.html" %}
+{% block title %}Installed — Armourer{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Installed</h1>
+  <p class="muted">Read from the game folder at <span class="mono">{{ game_dir }}</span>. This
+    is what the server has, which is not always what was asked for.</p>
+
+  <h2>Rotation</h2>
+  {% if rotation.is_empty() %}
+  <p class="muted">No rotation file found, so nothing is being rotated. The container writes
+    <span class="mono">csgo/cfg/maplist.cfg</span> from its own settings when it starts.</p>
+  {% else %}
+  <ol class="rotation">
+    {% for map in rotation %}<li class="mono">{{ map }}</li>{% endfor %}
+  </ol>
+  <p class="muted">Editing the rotation from here is not wired up yet: the container rewrites
+    that file on every start, so a change made here would vanish at the next restart.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Maps</h2>
+  {% if maps.is_empty() %}
+  <p class="muted">No map files in the game folder. The maps that ship with the game live
+    inside <span class="mono">pak01_0.vpk</span> and are not listed here — only the loose ones
+    anyone added.</p>
+  {% else %}
+  <table>
+    <thead>
+      <tr><th>Map</th><th>Size</th><th>Rotation</th><th>Asked for by</th></tr>
+    </thead>
+    <tbody>
+      {% for map in maps %}
+      <tr>
+        <td class="mono">{{ map.name }}</td>
+        <td>{{ map.size_mib }} MiB</td>
+        <td>{% if map.in_rotation %}<span class="pill good">in the rotation</span>{% else %}
+          <span class="pill">installed, not rotated</span>{% endif %}</td>
+        <td>
+          {% match map.request_id %}
+          {% when Some with (rid) %}
+          {% match map.request_title %}{% when Some with (title) %}<a href="/requests/{{ rid }}">{{ title }}</a>{% when None %}<a href="/requests/{{ rid }}">request #{{ rid }}</a>{% endmatch %}
+          {% when None %}<span class="muted">—</span>
+          {% endmatch %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Plugins and extensions</h2>
+  {% if plugins.is_empty() %}
+  <p class="muted">Nothing under <span class="mono">addons/sourcemod</span> yet.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>Name</th><th>Kind</th><th>Size</th></tr></thead>
+    <tbody>
+      {% for plugin in plugins %}
+      <tr>
+        <td class="mono">{{ plugin.name }}</td>
+        <td>{{ plugin.kind }}</td>
+        <td>{{ plugin.size_mib }} MiB</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Whether a plugin loaded is something only the server itself knows; the log
+    page shows what SourceMod said when it tried.</p>
+  {% endif %}
+</section>
+{% endblock %}

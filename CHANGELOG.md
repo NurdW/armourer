@@ -58,6 +58,11 @@ The request half: players ask, admins decide, and the server gets the map — wi
 - `arm maps` lists what is in the game folder, and a request page says whether the map it asks
   for is already installed. Stock maps ship inside `pak01_0.vpk` and will not appear here;
   custom maps dropped in by armourer do.
+- **Installed page.** Maps, plugins and extensions read out of the game folder, each map marked
+  "in the rotation" or "installed, not rotated" — the second one is the map someone requested,
+  someone applied, and nobody ever plays. Each file names the request that asked for it. The
+  rotation is read from `csgo/cfg/maplist.cfg`, which is what the server really runs; it is not
+  editable yet, because the container rewrites that file at every start.
 - **Notes page.** Small notices with an audience — restart times, the rules, "bring your own
   mic". Anyone signed in can post; only admins can pin one or write it for admins only, and an
   admin-only note is filtered out of the query, so it never reaches a player's page even by
