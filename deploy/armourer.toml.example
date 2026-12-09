@@ -23,6 +23,15 @@ env_file = "/etc/csgo/csgo.env"
 # armourer's own state: database, staging area for approved downloads, backups.
 state_dir = "/var/lib/armourer"
 
+# The folder that staged maps and plugins are copied into — the same directory the game
+# container mounts at /home/csgo/server. Files land under csgo/maps and
+# csgo/addons/sourcemod/... inside it. Defaults to data_dir.
+# game_dir = "/mnt/services/csgo"
+
+# After an apply, armourer restarts the server and waits this long for it to answer again.
+# If it has not come back, the backup is put straight back and another restart is tried.
+# apply_verify_secs = 45
+
 # Who armourer trusts to send a truthful X-Forwarded-For header. Loopback means "only the
 # local reverse proxy", which is what you want; anyone else could invent addresses and
 # dodge the login rate limit.
@@ -40,8 +49,10 @@ state_dir = "/var/lib/armourer"
 # "host-workshop". See docs/plans/ for the spike that decides this.
 # workshop_mode = "upload-only"
 
-# Post one line per event (new request, apply finished, server down) to a Discord
-# channel. The URL is a secret: anyone who has it can post as your bot.
+# Post one line per event to a Discord channel. The URL is a secret: anyone who has it
+# can post as your bot. Events: server.down, server.recovered, server.control,
+# user.register, user.login-failed, request.new, request.approved, request.rejected,
+# request.applied, request.rolled-back.
 # [notify]
 # discord_webhook = "https://discord.com/api/webhooks/..."
 

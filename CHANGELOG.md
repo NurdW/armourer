@@ -3,6 +3,36 @@
 Everything notable, newest first. The format is the one on keepachangelog.com: `Added` for
 new things, `Fixed` for things that were broken, `Changed` for things that work differently.
 
+## Unreleased
+
+The request half: players ask, admins decide, and the server gets the map — with a way back.
+
+### Added
+
+- **Request board** — ask for a map, plugin or extension with a reason; vote, comment,
+  withdraw. Admins approve or turn down, and a turn-down has to come with a reason the
+  requester can act on.
+- **Staging** — an approved request is downloaded (or uploaded), checked, and kept in
+  `<state>/staging/`. Nothing touches the game folder yet at that point.
+- **Archive safety** — a zip is refused for climbing out of its folder, for a symlink, for a
+  file over the size limit, for too many files, and for a file type a Source server has no
+  business holding. Files are believed by their first bytes, not their names: a `.smx` that
+  is really a script is turned away.
+- **Apply** — back up what is there, copy the new files in, restart, and wait for the server
+  to answer again. If it does not answer within `apply_verify_secs`, the backup goes straight
+  back and the request is marked failed. Every apply re-hashes the staged files first, so a
+  file edited after approval is refused.
+- **Roll back** — one button, per request, for the backup that request took.
+- `game_dir` and `apply_verify_secs` in the config; `backups` now records which request a
+  backup belongs to and whether it has been used.
+- Discord events `request.new`, `request.approved`, `request.rejected`, `request.applied`,
+  `request.rolled-back`.
+
+### Not here yet
+
+- Workshop maps: staging refuses them and says so, until spike S1 settles how a legacy CS:GO
+  server takes a Workshop item.
+
 ## v0.1.0 — 2026-12-09 (Release 1)
 
 The first version worth handing to someone. It does not touch the game files at all: it

@@ -9,7 +9,7 @@ server. Later versions add a board where players ask for maps and vote on them.
 
 It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
 
-## What works in v0.1
+## What works
 
 - **Status** — is the server answering, which map, who is on it, tickrate, load, free disk.
   Refreshes itself every few seconds without reloading the page.
@@ -20,14 +20,24 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
   and `sm_ban`).
 - **Accounts** — invite codes from an admin, argon2id passwords, sessions you can revoke,
   and no way to reset a password by email because there is no email anywhere in this system.
+- **Requests** — players ask for a map, plugin or extension and say why; everyone votes and
+  comments; an admin approves or turns it down with a reason.
+- **Staging** — an approved request is downloaded or uploaded, checked, and set aside. A zip
+  that climbs out of its folder, contains a symlink, is oversized, or holds a file type a
+  Source server has no business holding is refused. Files are judged by their first bytes,
+  not their names.
+- **Apply and roll back** — back up, copy in, restart, wait for the server to answer again.
+  If it does not answer, the backup goes straight back. One button undoes an apply.
 - **Discord** — one line per event (server down, back up, someone restarted it, a new
-  account) into a channel you pick.
+  account, a request applied or rolled back) into a channel you pick.
 
 ## What does not exist yet
 
-The request board, votes, comments, map downloads, staging, and the apply/rollback engine.
-That is the whole point of releasing this first: it proves the sudoers rule, the SELinux
-settings and the reverse proxy work before anything writes to the game directory.
+- **Workshop maps.** Staging refuses them and says so out loud: how a legacy CS:GO server
+  takes a Workshop item is still unproven (spike S1 in the plan), and guessing would install
+  the wrong files on a live server. Map zips and browser uploads work.
+- **`arm doctor`** and the installer script for a friend's machine.
+- The in-game admin list page (editing SourceMod's `admins.cfg`).
 
 ## Getting it running
 

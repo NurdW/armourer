@@ -228,6 +228,10 @@ pub async fn apply_now(
                 &format!("#{id}: {note}"),
             )
             .ok();
+            state.notify.send(
+                "request.rolled-back",
+                format!("{} was rolled back: {note}", request.title),
+            );
             board::error_page(&state, &admin.0, id, &note)
         }
     }
@@ -239,6 +243,10 @@ pub async fn rollback(
     admin: Admin,
     AxumPath(id): AxumPath<i64>,
 ) -> Response {
+    let request = match requests::by_id(&state.db, id) {
+        Ok(request) => request,
+        Err(err) => return board::error_page(&state, &admin.0, id, &err.to_string()),
+    };
     let backups = match apply::for_request(&state.db, id) {
         Ok(backups) => backups,
         Err(err) => return board::error_page(&state, &admin.0, id, &err.to_string()),
@@ -290,6 +298,10 @@ pub async fn rollback(
         &format!("#{id} (backup #{})", backup.id),
     )
     .ok();
+    state.notify.send(
+        "request.rolled-back",
+        format!("{} was rolled back (backup #{})", request.title, backup.id),
+    );
     board::ok_page(
         &state,
         &admin.0,

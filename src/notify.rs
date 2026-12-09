@@ -30,6 +30,8 @@ pub const EVENTS: &[&str] = &[
     "request.new",
     "request.approved",
     "request.rejected",
+    "request.applied",
+    "request.rolled-back",
 ];
 
 pub fn is_known_event(name: &str) -> bool {
