@@ -3,6 +3,7 @@
 pub mod audit;
 pub mod cookies;
 pub mod extract;
+pub mod headers;
 pub mod html;
 pub mod limiter;
 pub mod pages;
@@ -118,6 +119,7 @@ pub fn router(state: AppState) -> Router {
         // The one page that needs no session: `arm doctor` uses it to prove the proxy path,
         // and it says nothing beyond "I am armourer and this is what I think you are".
         .route("/healthz", get(healthz))
+        .layer(middleware::from_fn(headers::set_headers))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             attach_session,
@@ -133,14 +135,17 @@ pub fn router(state: AppState) -> Router {
 async fn healthz(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
-    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    peer: Option<axum::extract::Extension<ConnectInfo<std::net::SocketAddr>>>,
 ) -> String {
     let proto = headers
         .get("x-forwarded-proto")
         .and_then(|value| value.to_str().ok())
         .unwrap_or("http")
         .to_string();
-    let ip = extract::client_ip(&state.config.trusted_proxies, &headers, Some(peer));
+    // `Option` because a test server hands requests straight to the router and has no peer
+    // address to report.
+    let peer = peer.map(|axum::extract::Extension(ConnectInfo(addr))| addr);
+    let ip = extract::client_ip(&state.config.trusted_proxies, &headers, peer);
     format!("armourer ok proto={proto} ip={ip}\n")
 }
 
