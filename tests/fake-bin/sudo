@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Test double for sudo. Records the request next to itself, so each test that copies this
+# directory into its own tempdir gets its own log without sharing environment variables.
+here="$(cd "$(dirname "$0")" && pwd)"
+echo "sudo $*" >> "$here/calls.log"
+if [[ -e "$here/refuse" ]]; then
+  echo "sudo: a password is required" >&2
+  exit 1
+fi
+# A real sudo eats its own flags (-n means "no password prompt") before the command starts.
+while [[ "${1:-}" == -* ]]; do shift; done
+exec "$@"

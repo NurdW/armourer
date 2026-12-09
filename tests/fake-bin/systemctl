@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Test double for systemctl. Canned answers come from files in this directory:
+#   active  -> text for `is-active`      pid -> text for MainPID
+#   exit    -> exit code for start/stop/restart
+here="$(cd "$(dirname "$0")" && pwd)"
+echo "systemctl $*" >> "$here/calls.log"
+read_or() { if [[ -f "$here/$1" ]]; then cat "$here/$1"; else printf '%s' "$2"; fi; }
+case "$*" in
+  *is-active*) read_or active active; echo ;;
+  *MainPID*)   read_or pid 4242;      echo ;;
+  *ExecMainStartTimestamp*) echo "Mon 2026-12-08 10:00:00 UTC" ;;
+  *) exit "$(read_or exit 0)" ;;
+esac

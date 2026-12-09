@@ -312,9 +312,16 @@ fn parse_addr(what: &str, text: Option<&str>, default: &str) -> Result<SocketAdd
     })
 }
 
-fn valid_unit_name(unit: &str) -> bool {
-    !unit.is_empty()
-        && unit.len() <= 128
+/// A systemd unit name we are willing to pass as an argument. It must start with a letter or
+/// digit (so it can never look like an option to systemctl), contain no spaces, semicolons or
+/// slashes, and be short. The control runner uses the same check.
+pub fn valid_unit_name(unit: &str) -> bool {
+    let mut chars = unit.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    unit.len() <= 128
+        && first.is_ascii_alphanumeric()
         && unit
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '@' | '-'))
