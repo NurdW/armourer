@@ -37,6 +37,7 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 url = "2.5.9"
 uuid = { version = "1.29.3", features = ["v4"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 axum-test = "21.1.0"

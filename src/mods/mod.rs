@@ -5,3 +5,4 @@
 //! dangerous part is the part you want reviewed twice.
 
 pub mod requests;
+pub mod safepath;
