@@ -82,8 +82,10 @@ fn build(
             .display()
             .to_string(),
         pending,
-        warning: "If your container sets CSGO_ADMINS, it rewrites this file every time it \
-                  starts. The change works now; make it permanent in the container's settings.",
+        warning: "This writes SourceMod's file (picked up now) and the host config copy that a \
+                  container can prefer over CSGO_ADMINS, so the change survives a restart. A \
+                  container that does not know about that host file will rebuild this one from \
+                  CSGO_ADMINS next time it starts.",
     }
 }
 
@@ -188,15 +190,22 @@ async fn commit(
     action: &str,
     steam_id: &str,
 ) -> Response {
-    let path = match sourcemod_admins::write(&state.config.game_dir, &admins) {
-        Ok(path) => path,
+    let written = match sourcemod_admins::write(&state.config.game_dir, &admins) {
+        Ok(written) => written,
         Err(err) => return bad(state, admin, err.to_string(), &admins),
     };
     audit::record(
         &state.db,
         Some(admin.0.user.id),
         &format!("admins.{action}"),
-        &format!("{steam_id} ({})", path.display()),
+        &format!(
+            "{steam_id} ({}{})",
+            written.live.display(),
+            match written.durable.as_ref() {
+                Some(host) => format!(" and {}", host.display()),
+                None => String::new(),
+            }
+        ),
     )
     .ok();
     state.notify.send(
@@ -216,13 +225,23 @@ async fn commit(
         }
         None => false,
     };
-    let flash = if rehash {
+    let mut flash = if rehash {
         "Saved, and SourceMod has picked it up.".to_string()
     } else {
         "Saved. I could not tell SourceMod to reload, so it takes effect the next time the \
          server restarts."
             .to_string()
     };
+    // Say out loud whether this survives a restart: a container that rebuilds admins.cfg from
+    // its own settings would quietly undo the edit.
+    let survival = match (&written.durable, &written.durable_problem) {
+        (Some(_), _) => " It is also in the host config file, so a restart keeps it.".to_string(),
+        (None, Some(problem)) => {
+            format!(" I could not write the host copy that makes it survive a restart — {problem}")
+        }
+        (None, None) => String::new(),
+    };
+    flash.push_str(&survival);
     let after = sourcemod_admins::read(&state.config.game_dir).unwrap_or_default();
     Page(build(state, admin, None, Some(flash), &after, None)).into_response()
 }

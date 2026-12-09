@@ -66,9 +66,10 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
   up on the next restart — it never touches `csgo/cfg/maplist.cfg`, because the container
   regenerates that one and would be right to. The container side (`host-managed-rotation`
   branch of csgo-server) has to be deployed for the file to be read.
-- **The same caveat for the in-game admin list.** `/admins` writes SourceMod's `admins.cfg` and
-  tells SourceMod to reload, but a container that sets `CSGO_ADMINS` rewrites that file at
-  startup. The page says so on every view rather than letting you find out at 1am.
+- **A container that ignores host files still wins.** `/admins` writes both SourceMod's
+  `admins.cfg` (picked up now) and `config/admins.cfg` (the one a container can prefer over
+  `CSGO_ADMINS`). If the host copy cannot be written the page says so, because a quiet undo at
+  the next restart is the worst kind of bug.
 - **Nothing reaches the game server without a restart except `sm_rehash`.** There is no
   live-reload of maps or plugins, because Source does not really support it.
 

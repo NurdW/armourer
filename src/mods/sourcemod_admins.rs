@@ -246,13 +246,55 @@ pub fn remove(admins: &mut Admins, steam_id: &str) -> Result<()> {
 }
 
 /// Write the file back to the game folder.
-pub fn write(game_dir: &Path, admins: &Admins) -> Result<PathBuf> {
+/// Where a host-managed admin list goes: `<mount>/config/admins.cfg`. A container that
+/// supports it copies that file over SourceMod's own at every start, which is the only way a
+/// change here survives a restart.
+pub fn host_path(game_dir: &Path) -> PathBuf {
+    crate::mods::inventory::host_config_dir(game_dir).join("admins.cfg")
+}
+
+/// What a write actually touched.
+#[derive(Debug, Clone, Default)]
+pub struct Written {
+    /// SourceMod's own file — this is the one `sm_rehash` picks up right now.
+    pub live: PathBuf,
+    /// The host file, when it could be written. `None` means the change will not survive a
+    /// container restart, which is worth saying out loud.
+    pub durable: Option<PathBuf>,
+    /// Why the durable copy failed, if it did.
+    pub durable_problem: Option<String>,
+}
+
+pub fn write(game_dir: &Path, admins: &Admins) -> Result<Written> {
     let path = path(game_dir);
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| Error::Io(e).context(format!("could not create {}", parent.display())))?;
     }
-    std::fs::write(&path, render(admins))
+    let text = render(admins);
+    std::fs::write(&path, &text)
         .map_err(|e| Error::Io(e).context(format!("could not write {}", path.display())))?;
-    Ok(path)
+
+    // The durable copy is best-effort: the live file is already correct, and failing to write
+    // next to it should not look like the whole edit failed. It is reported, not swallowed.
+    let host = host_path(game_dir);
+    let mut durable = None;
+    let mut durable_problem = None;
+    match host.parent() {
+        Some(parent) => {
+            match std::fs::create_dir_all(parent).and_then(|()| std::fs::write(&host, &text)) {
+                Ok(()) => durable = Some(host),
+                Err(err) => {
+                    durable_problem = Some(format!("{}: {}", host.display(), err));
+                }
+            }
+        }
+        None => durable_problem = Some(format!("{} has no parent folder", host.display())),
+    }
+
+    Ok(Written {
+        live: path,
+        durable,
+        durable_problem,
+    })
 }

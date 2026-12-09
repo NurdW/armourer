@@ -11,6 +11,10 @@ command-line tools that used to apologise.
 
 ### Added
 
+- **The admin list now survives a restart.** `/admins` writes SourceMod's `admins.cfg` *and*
+  `config/admins.cfg` in the game folder, so a container that prefers the host file keeps the
+  change after a restart. When the host copy cannot be written, the page says so instead of
+  letting the edit quietly disappear at the next boot.
 - **Rotation editor.** The Installed page writes `config/maprotation.cfg` in the game folder —
   the file the container prefers over its own settings — with the live rotation filled in,
   validation that refuses a rotation with no maps in it, and a warning naming any map in the
