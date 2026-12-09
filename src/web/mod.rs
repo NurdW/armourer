@@ -100,6 +100,9 @@ pub fn router(state: AppState) -> Router {
         .route("/requests/{id}/comment", post(pages::requests::comment))
         .route("/requests/{id}/withdraw", post(pages::requests::withdraw))
         .route("/requests/{id}/decide", post(pages::requests::decide))
+        .route("/requests/{id}/stage", post(pages::apply::stage_now))
+        .route("/requests/{id}/apply", post(pages::apply::apply_now))
+        .route("/requests/{id}/rollback", post(pages::apply::rollback))
         // An upload gets its own body limit: it is the one place a big body is expected, and
         // it is refused before the body is read rather than after.
         .merge(

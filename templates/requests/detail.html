@@ -54,8 +54,38 @@
       </label>
       <button type="submit">Upload and stage</button>
     </form>
+    {% if can_fetch %}
+    <form method="post" action="/requests/{{ request.id }}/stage" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Download and stage</button>
+    </form>
+    {% endif %}
     <p class="muted">Nothing is installed by this. It is downloaded, checked and kept aside
       until an admin applies it.</p>
+  </div>
+  {% endif %}
+
+  {% if can_apply %}
+  <div class="admin-box">
+    <h2>Put it on the server</h2>
+    <form method="post" action="/requests/{{ request.id }}/apply" class="row"
+          data-confirm="This copies files into the game folder and restarts the server. Go ahead?">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="good">Apply now</button>
+    </form>
+    <p class="muted">Whatever is at those paths now is backed up first, and the backup goes
+      straight back if the server does not come up.</p>
+  </div>
+  {% endif %}
+
+  {% if can_rollback %}
+  <div class="admin-box">
+    <h2>Undo it</h2>
+    <form method="post" action="/requests/{{ request.id }}/rollback" class="row"
+          data-confirm="Put the files back the way they were and restart the server?">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="bad">Roll back</button>
+    </form>
   </div>
   {% endif %}
 

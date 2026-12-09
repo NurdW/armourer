@@ -15,13 +15,16 @@ use crate::error::{Error, Result};
 use crate::mods::requests::Request;
 use crate::mods::safepath::{self, Entry, Limits};
 
-/// Where a kind of thing belongs in the game folder, relative to the game root.
+/// Where a kind of thing belongs, relative to the game root.
+///
+/// The `csgo/` prefix is not decoration: the server root holds several game folders and a
+/// SourceMod add-on has to land under the game's own path to be found at all.
 pub fn target_dir(kind: &str) -> &'static str {
     match kind {
-        "map" => "maps",
-        "plugin" => "addons/sourcemod/plugins",
-        "extension" => "addons/sourcemod/extensions",
-        _ => "custom",
+        "map" => "csgo/maps",
+        "plugin" => "csgo/addons/sourcemod/plugins",
+        "extension" => "csgo/addons/sourcemod/extensions",
+        _ => "csgo/custom",
     }
 }
 

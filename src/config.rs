@@ -50,6 +50,11 @@ pub struct Config {
     pub session_hours: u32,
     pub invite_days: u32,
     pub upload_limit_mb: u32,
+    /// The game folder that staged files get copied into. Defaults to `data_dir`, which is
+    /// where the container mounts the server.
+    pub game_dir: PathBuf,
+    /// How long to wait after a restart for the server to answer before rolling back.
+    pub apply_verify_secs: u64,
     pub sudo_path: PathBuf,
     pub tls: Option<Tls>,
     pub steam_web_api_key: Option<SecretString>,
@@ -75,6 +80,8 @@ struct Raw {
     session_hours: Option<u32>,
     invite_days: Option<u32>,
     upload_limit_mb: Option<u32>,
+    game_dir: Option<String>,
+    apply_verify_secs: Option<u64>,
     sudo_path: Option<String>,
     steam_web_api_key: Option<String>,
     game_addr: Option<String>,
@@ -234,9 +241,18 @@ impl Config {
             ));
         }
 
+        let data_dir: PathBuf = raw
+            .data_dir
+            .unwrap_or_else(|| DEFAULT_DATA_DIR.into())
+            .into();
+        let game_dir = raw
+            .game_dir
+            .map(PathBuf::from)
+            .unwrap_or_else(|| data_dir.clone());
+
         Ok(Config {
             listen,
-            data_dir: PathBuf::from(raw.data_dir.unwrap_or_else(|| DEFAULT_DATA_DIR.into())),
+            data_dir,
             container_unit: unit,
             env_file: PathBuf::from(raw.env_file.unwrap_or_else(|| DEFAULT_ENV_FILE.into())),
             rcon_password: raw
@@ -249,6 +265,8 @@ impl Config {
             session_hours: raw.session_hours.unwrap_or(24 * 30),
             invite_days: raw.invite_days.unwrap_or(7),
             upload_limit_mb: raw.upload_limit_mb.unwrap_or(100),
+            game_dir,
+            apply_verify_secs: raw.apply_verify_secs.unwrap_or(45),
             sudo_path: PathBuf::from(raw.sudo_path.unwrap_or_else(|| "/usr/bin/sudo".into())),
             tls,
             steam_web_api_key: raw

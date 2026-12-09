@@ -5,7 +5,25 @@ fn migrations_are_idempotent_and_recorded() {
     let db = Db::open_in_memory().unwrap();
     db.migrate().unwrap();
     db.migrate().unwrap(); // second run must not fail
-    assert_eq!(db.meta("schema_version").unwrap().as_deref(), Some("1"));
+    // One row per migration file applied, in order. Appending a migration bumps this; nothing
+    // else should.
+    assert_eq!(db.meta("schema_version").unwrap().as_deref(), Some("2"));
+}
+
+#[test]
+fn the_backups_table_knows_which_request_it_belongs_to() {
+    let db = Db::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let conn = db.conn.lock().unwrap();
+    let columns: Vec<String> = conn
+        .prepare("SELECT name FROM pragma_table_info('backups')")
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert!(columns.contains(&"request_id".to_string()));
+    assert!(columns.contains(&"restored_at".to_string()));
 }
 
 #[test]

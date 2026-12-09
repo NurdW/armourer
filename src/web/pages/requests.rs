@@ -55,6 +55,9 @@ struct DetailPage {
     can_withdraw: bool,
     can_decide: bool,
     can_stage: bool,
+    can_fetch: bool,
+    can_apply: bool,
+    can_rollback: bool,
 }
 
 #[derive(Deserialize)]
@@ -276,6 +279,16 @@ fn build(
         can_withdraw: requests::can_withdraw(&request, authed.user.id),
         can_decide: is_admin && matches!(request.status, Status::Pending),
         can_stage: is_admin && matches!(request.status, Status::Approved),
+        can_fetch: is_admin
+            && matches!(request.status, Status::Approved)
+            && request.source_url.is_some()
+            && !matches!(request.kind, crate::mods::requests::Kind::MapUpload),
+        can_apply: is_admin && matches!(request.status, Status::Staged),
+        can_rollback: is_admin
+            && matches!(request.status, Status::Applied)
+            && crate::mods::apply::for_request(&state.db, request.id)
+                .map(|backups| backups.iter().any(|b| b.restored_at.is_none()))
+                .unwrap_or(false),
         request,
         comments,
         my_vote,

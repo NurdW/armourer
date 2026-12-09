@@ -54,7 +54,7 @@ fn a_map_archive_stages_and_says_which_map_it_is() {
         .iter()
         .find(|f| f.target_relpath.ends_with("de_dust2.bsp"))
         .unwrap();
-    assert_eq!(map.target_relpath, "maps/de_dust2.bsp");
+    assert_eq!(map.target_relpath, "csgo/maps/de_dust2.bsp");
     assert!(map.staged_path.exists(), "the file is really on disk");
     assert_eq!(map.sha256.len(), 64);
 }
@@ -110,7 +110,7 @@ fn a_plugin_goes_to_the_plugins_folder() {
     let staged = stage::stage_single_file(&smx(), &dest, FileKind::SourceModPlugin).unwrap();
     assert_eq!(
         staged.target_relpath,
-        "addons/sourcemod/plugins/retakes.smx"
+        "csgo/addons/sourcemod/plugins/retakes.smx"
     );
     assert!(dest.exists());
     assert_eq!(staged.size_bytes, smx().len() as u64);
@@ -123,7 +123,7 @@ fn an_extension_goes_to_the_extensions_folder() {
     let staged = stage::stage_single_file(&elf_so(), &dest, FileKind::LinuxExtension).unwrap();
     assert_eq!(
         staged.target_relpath,
-        "addons/sourcemod/extensions/anti-cheat.so"
+        "csgo/addons/sourcemod/extensions/anti-cheat.so"
     );
 }
 

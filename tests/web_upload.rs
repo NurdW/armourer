@@ -153,7 +153,7 @@ async fn an_admin_uploads_a_map_and_it_is_staged() {
         rows.collect::<Result<Vec<_>, _>>().unwrap()
     };
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].0, "maps/de_staged.bsp");
+    assert_eq!(rows[0].0, "csgo/maps/de_staged.bsp");
     assert_eq!(
         rows[0].1.len(),
         64,

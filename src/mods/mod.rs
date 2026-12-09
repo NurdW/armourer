@@ -4,6 +4,7 @@
 //! the staging step (milestone 7) picks up; that separation is deliberate, because the
 //! dangerous part is the part you want reviewed twice.
 
+pub mod apply;
 pub mod requests;
 pub mod safepath;
 pub mod stage;

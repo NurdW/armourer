@@ -37,6 +37,14 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// A long random token for sessions. Returned as hex so it is safe in a cookie.
+/// A positive id that will not collide with the next one. Timestamps in microseconds, so the
+/// folder name also tells you roughly when something happened.
+pub fn next_id() -> i64 {
+    time::OffsetDateTime::now_utc()
+        .unix_timestamp_nanos()
+        .div_euclid(1_000) as i64
+}
+
 pub fn random_token() -> String {
     let mut bytes = [0u8; 32];
     fill_random(&mut bytes);

@@ -11,7 +11,13 @@ use crate::error::{Error, Result};
 
 /// Migrations, in order. The version stored in `meta` is the count of applied entries, so a
 /// new file must be appended here and never inserted before an existing one.
-const MIGRATIONS: &[(&str, &str)] = &[("0001_init", include_str!("../migrations/0001_init.sql"))];
+const MIGRATIONS: &[(&str, &str)] = &[
+    ("0001_init", include_str!("../migrations/0001_init.sql")),
+    (
+        "0002_backup_links",
+        include_str!("../migrations/0002_backup_links.sql"),
+    ),
+];
 
 pub struct Db {
     /// One connection behind a mutex. SQLite is fast enough that a pool would only add
