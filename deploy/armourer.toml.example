@@ -9,6 +9,10 @@ listen = "127.0.0.1:9090"
 # cookies are always marked Secure.
 base_url = "https://arm.example.tld"
 
+# Only for a box with no proxy at all, e.g. trying it out: it lets base_url be plain http,
+# which means cookies go out unencrypted. Do not run a real server this way.
+# allow_insecure_http = true
+
 # The game server's data directory (the ~35 GB of game files).
 data_dir = "/mnt/services/csgo"
 
