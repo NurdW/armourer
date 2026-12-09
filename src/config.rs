@@ -56,6 +56,8 @@ pub struct Config {
     /// How long to wait after a restart for the server to answer before rolling back.
     pub apply_verify_secs: u64,
     pub sudo_path: PathBuf,
+    /// Where `systemctl` lives. Only worth a key because it differs between distributions.
+    pub systemctl_path: PathBuf,
     pub tls: Option<Tls>,
     pub steam_web_api_key: Option<SecretString>,
     pub game_addr: Option<SocketAddr>,
@@ -83,6 +85,7 @@ struct Raw {
     game_dir: Option<String>,
     apply_verify_secs: Option<u64>,
     sudo_path: Option<String>,
+    systemctl_path: Option<String>,
     steam_web_api_key: Option<String>,
     game_addr: Option<String>,
     workshop_mode: Option<String>,
@@ -268,6 +271,10 @@ impl Config {
             game_dir,
             apply_verify_secs: raw.apply_verify_secs.unwrap_or(45),
             sudo_path: PathBuf::from(raw.sudo_path.unwrap_or_else(|| "/usr/bin/sudo".into())),
+            systemctl_path: PathBuf::from(
+                raw.systemctl_path
+                    .unwrap_or_else(|| "/usr/bin/systemctl".to_string()),
+            ),
             tls,
             steam_web_api_key: raw
                 .steam_web_api_key

@@ -10,7 +10,7 @@ pub mod pages;
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::{Path, Request, State};
+use axum::extract::{ConnectInfo, Path, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::Html;
@@ -115,11 +115,49 @@ pub fn router(state: AppState) -> Router {
                 .layer(axum::extract::DefaultBodyLimit::max(usize::MAX)),
         )
         .route("/static/{*name}", get(static_asset))
+        // The one page that needs no session: `arm doctor` uses it to prove the proxy path,
+        // and it says nothing beyond "I am armourer and this is what I think you are".
+        .route("/healthz", get(healthz))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             attach_session,
         ))
         .with_state(state)
+}
+
+/// What armourer thinks of a request: how it arrived and who it came from.
+///
+/// `arm doctor` fetches this through the public address, which is the only way to find out
+/// that a proxy is not forwarding `X-Forwarded-Proto` — a mistake that otherwise shows up as
+/// "cookies keep disappearing" weeks later.
+async fn healthz(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+) -> String {
+    let proto = headers
+        .get("x-forwarded-proto")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("http")
+        .to_string();
+    let ip = extract::client_ip(&state.config.trusted_proxies, &headers, Some(peer));
+    format!("armourer ok proto={proto} ip={ip}\n")
+}
+
+/// The static files compiled into the binary, with their sizes. For `arm doctor`.
+pub fn embedded_assets() -> Vec<(&'static str, usize)> {
+    vec![
+        ("app.css", include_str!("../../static/app.css").len()),
+        (
+            "htmx.min.js",
+            include_str!("../../static/htmx.min.js").len(),
+        ),
+        (
+            "log-tail.js",
+            include_str!("../../static/log-tail.js").len(),
+        ),
+        ("confirm.js", include_str!("../../static/confirm.js").len()),
+    ]
 }
 
 /// Serve forever. Called by `arm serve`.
@@ -132,9 +170,12 @@ pub async fn serve(state: AppState) -> crate::error::Result<()> {
         ))
     })?;
     tracing::info!(%addr, "armourer is listening");
-    axum::serve(listener, router(state))
-        .await
-        .map_err(|e| crate::error::Error::Internal(format!("web server stopped: {e}")))
+    axum::serve(
+        listener,
+        router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await
+    .map_err(|e| crate::error::Error::Internal(format!("web server stopped: {e}")))
 }
 
 /// How an error looks in a browser.

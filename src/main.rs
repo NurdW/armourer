@@ -69,7 +69,11 @@ enum Command {
         label: Option<String>,
     },
     /// Check the install: config, sudo, journal, rcon, SELinux, the proxy path
-    Doctor,
+    Doctor {
+        /// Also send a test message to Discord
+        #[arg(long)]
+        notify: bool,
+    },
     /// Apply pending database migrations
     Migrate,
 }
@@ -105,9 +109,8 @@ fn main() -> ExitCode {
 }
 
 fn dispatch(cli: &Cli) -> armourer::error::Result<()> {
-    // `arm doctor` is meant to work before the config is finished, so it is handled here.
-    if matches!(cli.command, Command::Doctor) {
-        return not_built("doctor");
+    if let Command::Doctor { notify } = cli.command {
+        return doctor(&cli.config, notify);
     }
 
     let config = Config::load(&cli.config)?;
@@ -123,12 +126,39 @@ fn dispatch(cli: &Cli) -> armourer::error::Result<()> {
         Command::Migrate => migrate(&config),
         Command::Apply { .. } => not_built("apply"),
         Command::Backup { .. } => not_built("backup"),
-        Command::Doctor => unreachable!("handled above"),
+        Command::Doctor { .. } => unreachable!("handled before the config is loaded"),
     }
 }
 
 /// Open the database and bring the schema up to date. Every command that touches the
 /// database does this first, so a fresh install cannot half-work.
+/// Run the install checks. Works with a half-finished config: a missing file is a line of
+/// output, not a crash.
+fn doctor(path: &std::path::Path, notify: bool) -> armourer::error::Result<()> {
+    use armourer::cli::doctor;
+    let checks = match Config::load(path) {
+        Ok(config) => {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|e| armourer::error::Error::Internal(e.to_string()))?;
+            runtime.block_on(doctor::run(&config, notify))
+        }
+        Err(err) => {
+            // Nothing else can be checked without a config, so say which key is wrong.
+            vec![doctor::Check::bad("config", format!("{err}"))]
+        }
+    };
+    print!("{}", doctor::render(&checks));
+    if doctor::all_ok(&checks) {
+        Ok(())
+    } else {
+        Err(armourer::error::Error::Permission(
+            "some checks failed; see the list above".to_string(),
+        ))
+    }
+}
+
 fn open_db(config: &Config) -> armourer::error::Result<Db> {
     let db = Db::open(&config.db_path())?;
     db.migrate()?;

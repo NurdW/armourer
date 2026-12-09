@@ -54,7 +54,7 @@ impl Control {
         Control::new(
             &config.container_unit,
             &config.sudo_path,
-            Path::new("/usr/bin/systemctl"),
+            &config.systemctl_path,
         )
     }
 

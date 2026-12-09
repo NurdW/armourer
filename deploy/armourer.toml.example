@@ -37,6 +37,10 @@ state_dir = "/var/lib/armourer"
 # dodge the login rate limit.
 # trusted_proxies = ["127.0.0.0/8", "::1/128"]
 
+# Where sudo and systemctl live. Only change these if a check says they are elsewhere.
+# sudo_path = "/usr/bin/sudo"
+# systemctl_path = "/usr/bin/systemctl"
+
 # session_hours = 720
 # invite_days = 7
 # upload_limit_mb = 100
