@@ -1,0 +1,40 @@
+[package]
+name = "armourer"
+version = "0.1.0"
+edition = "2024"
+
+# The library is `armourer`; what you type in a terminal is three letters.
+[[bin]]
+name = "arm"
+path = "src/main.rs"
+
+[dependencies]
+a2s = "0.6.1"
+anyhow = "1.0.105"
+argon2 = "0.6.0"
+askama = "0.16.1"
+axum = "0.8.9"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+hex = "0.4.3"
+ipnet = "2.12.3"
+password-hash = "0.6.1"
+rand = "0.10.4"
+rpassword = "7.5.5"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+sha2 = "0.11.3"
+thiserror = "2.0.21"
+time = { version = "0.3.55", features = ["serde"] }
+tokio = { version = "1.54.1", features = ["full"] }
+toml = "1.2.3"
+tower = "0.5.3"
+tower-http = { version = "0.7.1", features = ["fs", "trace"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+url = "2.5.9"
+uuid = "1.29.3"
+
+[dev-dependencies]
+axum-test = "21.1.0"
+tempfile = "3.27.0"
+wiremock = "0.6.5"

@@ -1,0 +1,51 @@
+# /etc/armourer/armourer.toml — armourer's own settings.
+# Keep it owned root:armourer with mode 640: it holds the rcon password.
+
+# Where the web page listens. Loopback on purpose: Caddy terminates HTTPS in front of
+# armourer and forwards here. Only change this if you know why you need it.
+listen = "127.0.0.1:9090"
+
+# The public address people type into their browser. Must be https, because session
+# cookies are always marked Secure.
+base_url = "https://arm.example.tld"
+
+# The game server's data directory (the ~35 GB of game files).
+data_dir = "/mnt/services/csgo"
+
+# The systemd unit that runs the game container, and the file holding CSGO_RCON_PW etc.
+container_unit = "csgo"
+env_file = "/etc/csgo/csgo.env"
+
+# Copied out of env_file by install.sh. If you rotate the rcon password, restart the
+# game server and then re-run install.sh --resync (arm doctor checks for drift).
+# rcon_password = "paste-me"
+
+# armourer's own state: database, staging area for approved downloads, backups.
+state_dir = "/var/lib/armourer"
+
+# Who armourer trusts to send a truthful X-Forwarded-For header. Loopback means "only the
+# local reverse proxy", which is what you want; anyone else could invent addresses and
+# dodge the login rate limit.
+# trusted_proxies = ["127.0.0.0/8", "::1/128"]
+
+# session_hours = 720
+# invite_days = 7
+# upload_limit_mb = 100
+
+# Only needed if workshop_mode = "host-workshop". Tied to one Steam account and
+# revocable at https://steamcommunity.com/dev/managegameservers
+# steam_web_api_key = "..."
+
+# How Workshop maps get installed: "upload-only" (safe default), "steamcmd", or
+# "host-workshop". See docs/plans/ for the spike that decides this.
+# workshop_mode = "upload-only"
+
+# Post one line per event (new request, apply finished, server down) to a Discord
+# channel. The URL is a secret: anyone who has it can post as your bot.
+# [notify]
+# discord_webhook = "https://discord.com/api/webhooks/..."
+
+# Fallback only: let armourer serve HTTPS itself instead of relying on Caddy.
+# [tls]
+# cert = "/etc/armourer/cert.pem"
+# key = "/etc/armourer/key.pem"
