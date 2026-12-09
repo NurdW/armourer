@@ -42,6 +42,7 @@ allow_insecure_http = true
             .unwrap(),
         ),
         attempts: Arc::new(LoginAttempts::default()),
+        notify: armourer::notify::Notifier::disabled(),
     }
 }
 

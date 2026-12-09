@@ -151,6 +151,10 @@ pub async fn login_post(
         Ok(None) => {
             state.attempts.failure(ip);
             tracing::info!(%ip, username = %form.username, "failed sign-in");
+            state.notify.send(
+                "user.login-failed",
+                format!("Someone failed to sign in as {} from {ip}", form.username),
+            );
             again(
                 "That username and password do not match — and that is all we will say, even \
                  to you."

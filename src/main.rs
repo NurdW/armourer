@@ -146,6 +146,7 @@ fn serve(config: Config) -> armourer::error::Result<()> {
     let db = Arc::new(open_db(&config)?);
     let control = Arc::new(Control::from_config(&config)?);
     let cache = StatusCache::new();
+    let notify = armourer::notify::Notifier::from_config(&config)?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -154,13 +155,19 @@ fn serve(config: Config) -> armourer::error::Result<()> {
     runtime.block_on(async move {
         // The poller runs beside the web server and keeps a cached answer, so a page load
         // never waits on a UDP round trip to the game server.
-        tokio::spawn(poller::run(cache.clone(), config.clone(), control.clone()));
+        tokio::spawn(poller::run(
+            cache.clone(),
+            config.clone(),
+            control.clone(),
+            notify.clone(),
+        ));
         let state = AppState {
             config,
             db,
             cache,
             control,
             attempts: Arc::new(LoginAttempts::default()),
+            notify,
         };
         web::serve(state).await
     })

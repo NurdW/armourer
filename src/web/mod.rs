@@ -22,6 +22,7 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::game::control::Control;
 use crate::game::poller::StatusCache;
+use crate::notify::Notifier;
 use crate::web::extract::Authed;
 use crate::web::limiter::LoginAttempts;
 
@@ -33,6 +34,8 @@ pub struct AppState {
     pub cache: StatusCache,
     pub control: Arc<Control>,
     pub attempts: Arc<LoginAttempts>,
+    /// Discord, if configured. Cheap to clone and never blocks a request.
+    pub notify: Notifier,
 }
 
 /// Look up the session cookie once per request and hand the person to the handlers.

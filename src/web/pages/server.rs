@@ -103,6 +103,10 @@ pub async fn control(
     )
     .ok();
     tracing::info!(actor = %admin.0.user.username, %verb, %detail, "server control");
+    state.notify.send(
+        "server.control",
+        crate::notify::describe_control(&admin.0.user.username, verb, &detail),
+    );
 
     let (unit_state, started_at) = describe(&state).await;
     let message = if word == "ok" { detail } else { detail.clone() };

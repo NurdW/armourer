@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 /// Invite codes avoid characters that get confused when read aloud over a game mic:
 /// no 0/O, no 1/I/L.
-const INVITE_ALPHABET: [u8; 32] = *b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+const INVITE_ALPHABET: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 /// Now, as an RFC3339 string in UTC. Every timestamp in the database looks like this.
 pub fn now() -> String {
@@ -54,7 +54,7 @@ pub fn random_invite() -> String {
     fill_random(&mut bytes);
     let code: String = bytes
         .iter()
-        .map(|b| INVITE_ALPHABET[(b >> 3) as usize])
+        .map(|b| INVITE_ALPHABET[*b as usize % INVITE_ALPHABET.len()])
         .map(char::from)
         .collect();
     format!("arm-{}-{}", &code[..4], &code[4..])

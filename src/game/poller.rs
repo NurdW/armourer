@@ -158,7 +158,12 @@ pub async fn poll_once(config: &Config, control: &Control) -> Snapshot {
     }
 }
 /// The loop `arm serve` starts. It never returns unless the process is going away.
-pub async fn run(cache: StatusCache, config: Arc<Config>, control: Arc<Control>) {
+pub async fn run(
+    cache: StatusCache,
+    config: Arc<Config>,
+    control: Arc<Control>,
+    notify: crate::notify::Notifier,
+) {
     let mut tracker = Tracker::default();
     let mut previous: Option<Status> = None;
     let mut cpu_sample: Option<(f64, Instant)> = None;
@@ -204,6 +209,27 @@ pub async fn run(cache: StatusCache, config: Arc<Config>, control: Arc<Control>)
         }
         if changed {
             events.push(Event::StatusChanged);
+        }
+
+        for event in &events {
+            match event {
+                Event::ServerDown => {
+                    notify.send(
+                        "server.down",
+                        crate::notify::describe_down(
+                            status.problem.as_deref().unwrap_or("no reason given"),
+                            control.unit(),
+                        ),
+                    );
+                }
+                Event::ServerRecovered => {
+                    notify.send(
+                        "server.recovered",
+                        crate::notify::describe_recovered(control.unit()),
+                    );
+                }
+                Event::StatusChanged => {}
+            }
         }
 
         cache
