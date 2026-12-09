@@ -43,6 +43,7 @@ allow_insecure_http = true
         ),
         attempts: Arc::new(LoginAttempts::default()),
         notify: armourer::notify::Notifier::disabled(),
+        control_busy: Arc::new(tokio::sync::Mutex::new(())),
     }
 }
 

@@ -103,7 +103,7 @@ pub async fn invite(
         Ok(invite) => {
             audit::record(
                 &state.db,
-                Some(&admin.0.user.username),
+                Some(admin.0.user.id),
                 "invite.create",
                 &format!("valid {days} days"),
             )
@@ -141,7 +141,7 @@ pub async fn password(
         Ok(()) => {
             audit::record(
                 &state.db,
-                Some(&admin.0.user.username),
+                Some(admin.0.user.id),
                 "user.password",
                 &format!(
                     "{} ({})",
@@ -191,7 +191,7 @@ pub async fn role(
         Ok(()) => {
             audit::record(
                 &state.db,
-                Some(&admin.0.user.username),
+                Some(admin.0.user.id),
                 "user.role",
                 &format!("user {} is now {}", form.user_id, role.as_str()),
             )
@@ -215,7 +215,7 @@ pub async fn disable(
         Ok(()) => {
             audit::record(
                 &state.db,
-                Some(&admin.0.user.username),
+                Some(admin.0.user.id),
                 if disable {
                     "user.disable"
                 } else {

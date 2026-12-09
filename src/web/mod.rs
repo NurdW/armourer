@@ -36,6 +36,9 @@ pub struct AppState {
     pub attempts: Arc<LoginAttempts>,
     /// Discord, if configured. Cheap to clone and never blocks a request.
     pub notify: Notifier,
+    /// Held for the length of a start/stop/restart. Two admins pressing buttons at the same
+    /// time would otherwise queue up confusingly behind each other.
+    pub control_busy: Arc<tokio::sync::Mutex<()>>,
 }
 
 /// Look up the session cookie once per request and hand the person to the handlers.

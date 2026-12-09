@@ -168,6 +168,7 @@ fn serve(config: Config) -> armourer::error::Result<()> {
             control,
             attempts: Arc::new(LoginAttempts::default()),
             notify,
+            control_busy: Arc::new(tokio::sync::Mutex::new(())),
         };
         web::serve(state).await
     })

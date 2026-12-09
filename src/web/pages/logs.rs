@@ -2,10 +2,13 @@
 
 use askama::Template;
 use axum::extract::{Query, State};
+use axum::http::{HeaderName, HeaderValue};
+use axum::response::AppendHeaders;
 use axum::response::IntoResponse;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use serde::Deserialize;
 use std::convert::Infallible;
+use std::str::FromStr;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::ReceiverStream;
@@ -63,6 +66,15 @@ pub async fn page(
 ///
 /// A browser opens this with `EventSource`, which sends cookies on its own and reconnects by
 /// itself if the line goes quiet, so it needs no CSRF token and no htmx extension.
+/// Headers that make a proxy pass the stream through instead of buffering it. Caddy will
+/// do the right thing on its own for `text/event-stream`, but "we hope the proxy guessed"
+/// is not a good reason for the log page to sit blank.
+pub const SSE_HEADERS: [(&str, &str); 3] = [
+    ("cache-control", "no-store"),
+    ("x-accel-buffering", "no"),
+    ("connection", "keep-alive"),
+];
+
 pub async fn stream(State(state): State<AppState>, _authed: Authed) -> impl IntoResponse {
     let unit = state.config.container_unit.clone();
     let (tx, rx) = tokio::sync::mpsc::channel::<String>(64);
@@ -89,5 +101,17 @@ pub async fn stream(State(state): State<AppState>, _authed: Authed) -> impl Into
 
     let lines =
         ReceiverStream::new(rx).map(|line| Ok::<_, Infallible>(Event::default().data(line)));
-    Sse::new(lines).keep_alive(KeepAlive::default())
+    let headers: Vec<(HeaderName, HeaderValue)> = SSE_HEADERS
+        .iter()
+        .filter_map(|(name, value)| {
+            Some((
+                HeaderName::from_str(name).ok()?,
+                HeaderValue::from_str(value).ok()?,
+            ))
+        })
+        .collect();
+    (
+        AppendHeaders(headers),
+        Sse::new(lines).keep_alive(KeepAlive::default()),
+    )
 }

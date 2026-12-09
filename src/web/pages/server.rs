@@ -79,6 +79,28 @@ pub async fn control(
     if !matches!(verb, "start" | "stop" | "restart") {
         return (StatusCode::BAD_REQUEST, Html("<h1>Unknown action</h1>")).into_response();
     }
+    // One operation at a time: a restart that starts while another restart is still running
+    // tells nobody anything useful.
+    let guard = match state.control_busy.try_lock() {
+        Ok(guard) => guard,
+        Err(_) => {
+            let (unit_state, started_at) = describe(&state).await;
+            let mut response = Page(ServerPage {
+                user: Some(admin.0.user.clone()),
+                is_admin: true,
+                csrf: admin.0.csrf.clone(),
+                error: None,
+                flash: Some("Someone else is already doing something to the server.".into()),
+                unit: state.config.container_unit.clone(),
+                unit_state,
+                started_at,
+                actions: audit::recent(&state.db, 15).unwrap_or_default(),
+            })
+            .into_response();
+            *response.status_mut() = StatusCode::CONFLICT;
+            return response;
+        }
+    };
 
     let control = state.control.clone();
     let verb_for_message = verb.to_string();
@@ -90,6 +112,7 @@ pub async fn control(
     })
     .await;
 
+    drop(guard);
     let (word, detail) = match outcome {
         Ok(Ok(done)) => ("ok", format!("{verb_for_message} — {done}")),
         Ok(Err(err)) => ("error", format!("{verb_for_message} failed — {err}")),
@@ -97,7 +120,7 @@ pub async fn control(
     };
     audit::record(
         &state.db,
-        Some(&admin.0.user.username),
+        Some(admin.0.user.id),
         &format!("server.{verb}"),
         &detail,
     )

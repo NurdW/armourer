@@ -102,7 +102,7 @@ pub async fn action(
         Ok(reply) => {
             audit::record(
                 &state.db,
-                Some(&admin.0.user.username),
+                Some(admin.0.user.id),
                 &format!("player.{}", form.action),
                 &format!("{} — {}", form.steamid, reply.trim()),
             )

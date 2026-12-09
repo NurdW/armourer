@@ -130,7 +130,7 @@ pub async fn login_post(
             let secure = state.config.cookie_secure();
             match sessions::create(&state.db, user.id, hours, Some(&ip.to_string())) {
                 Ok(token) => {
-                    audit::record(&state.db, Some(&user.username), "login", "signed in").ok();
+                    audit::record(&state.db, Some(user.id), "login", "signed in").ok();
                     let mut response = Redirect::to(&next).into_response();
                     set_cookie(
                         &mut response,
@@ -261,13 +261,7 @@ pub async fn register_post(
             if let Err(err) = invites::mark_used(&state.db, &form.invite, user.id) {
                 tracing::warn!(error = %err, "account created but invite not marked used");
             }
-            audit::record(
-                &state.db,
-                Some(&user.username),
-                "register",
-                "account created",
-            )
-            .ok();
+            audit::record(&state.db, Some(user.id), "register", "account created").ok();
             let hours = state.config.session_hours;
             match sessions::create(&state.db, user.id, hours, Some(&ip.to_string())) {
                 Ok(token) => {
@@ -296,13 +290,7 @@ pub async fn logout(
 ) -> Response {
     if authed.check_csrf(&form.csrf).is_ok() {
         sessions::revoke(&state.db, &authed.token).ok();
-        audit::record(
-            &state.db,
-            Some(&authed.user.username),
-            "logout",
-            "signed out",
-        )
-        .ok();
+        audit::record(&state.db, Some(authed.user.id), "logout", "signed out").ok();
     }
     let mut response = Redirect::to("/login").into_response();
     clear_cookie(&mut response, SESSION_COOKIE, state.config.cookie_secure());
