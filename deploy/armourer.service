@@ -1,0 +1,36 @@
+# /etc/systemd/system/armourer.service
+#
+# armourer itself is not root and must not be: it asks sudo for five specific systemctl
+# verbs (see sudoers.d-armourer). Install with:
+#
+#   sudo cp deploy/armourer.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now armourer
+
+[Unit]
+Description=armourer - CS:GO server dashboard
+Documentation=https://github.com/NurdW/armourer
+After=network-online.target csgo.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=armourer
+Group=armourer
+ExecStart=/usr/local/bin/arm serve --config /etc/armourer/armourer.toml
+Restart=on-failure
+RestartSec=5
+Environment=RUST_LOG=info
+
+# Defence in depth. If the process is ever tricked into touching something, these are the
+# only places it can write.
+ReadWritePaths=/var/lib/armourer
+ProtectHome=read-only
+ProtectSystem=strict
+PrivateTmp=true
+# On purpose: the whole point is that it may run `sudo systemctl` for five verbs, and
+# NoNewPrivileges would forbid exactly that.
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

@@ -160,6 +160,14 @@ async fn static_asset(Path(name): Path<String>) -> impl IntoResponse {
             include_str!("../../static/htmx.min.js"),
             "text/javascript; charset=utf-8",
         ),
+        "log-tail.js" => (
+            include_str!("../../static/log-tail.js"),
+            "text/javascript; charset=utf-8",
+        ),
+        "confirm.js" => (
+            include_str!("../../static/confirm.js"),
+            "text/javascript; charset=utf-8",
+        ),
         _ => return (StatusCode::NOT_FOUND, "not found").into_response(),
     };
     (

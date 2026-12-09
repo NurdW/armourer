@@ -1,0 +1,33 @@
+# Caddyfile fragment — how armourer gets a real certificate.
+#
+# armourer listens on loopback only and has no certificate of its own. Caddy already serves
+# your game server's box, so this is a few lines rather than a new service to secure.
+#
+# Put the site block wherever your Caddyfile keeps the others, then:
+#
+#   sudo caddy validate --config /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+
+arm.example.tld {
+	# Everything is HTTP/2 through Caddy, so the log stream multiplexes with the pages.
+	reverse_proxy 127.0.0.1:9090 {
+		# Caddy sets X-Forwarded-For itself. armourer only believes it because 127.0.0.0/8
+		# is in `trusted_proxies`; if you ever proxy twice, add the outer address there.
+		#
+		# The log page is a server-sent-events stream. Caddy flushes those correctly by
+		# default for text/event-stream, and armourer also sends `X-Accel-Buffering: no`
+		# in case anything else is in the path.
+		flush_interval -1
+	}
+
+	# Small, on purpose: this is a page for a dozen people.
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'"
+	}
+}

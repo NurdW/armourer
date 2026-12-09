@@ -1,0 +1,119 @@
+# armourer
+
+A small web page and command-line tool for a CS:GO 1.128-tick server you run for your
+friends. Command name: `arm`.
+
+You sign in with an account an admin made for you, see whether the server is up and who is
+on it, read the log as it scrolls, and — if you are an admin — start, restart or stop the
+server. Later versions add a board where players ask for maps and vote on them.
+
+It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
+
+## What works in v0.1
+
+- **Status** — is the server answering, which map, who is on it, tickrate, load, free disk.
+  Refreshes itself every few seconds without reloading the page.
+- **Server control** — start, stop, restart. Admin only, every use written down with a name
+  against it, one operation at a time.
+- **Live log** — the game server's journal, last few hundred lines then streaming.
+- **Players** — who is on, and kick/ban buttons for admins (through SourceMod's `sm_kick`
+  and `sm_ban`).
+- **Accounts** — invite codes from an admin, argon2id passwords, sessions you can revoke,
+  and no way to reset a password by email because there is no email anywhere in this system.
+- **Discord** — one line per event (server down, back up, someone restarted it, a new
+  account) into a channel you pick.
+
+## What does not exist yet
+
+The request board, votes, comments, map downloads, staging, and the apply/rollback engine.
+That is the whole point of releasing this first: it proves the sudoers rule, the SELinux
+settings and the reverse proxy work before anything writes to the game directory.
+
+## Getting it running
+
+You need Rust (1.85 or newer, because the crate uses edition 2024).
+
+```sh
+git clone https://github.com/NurdW/armourer
+cd armourer
+cargo build --release
+```
+
+The binary is `target/release/arm`.
+
+1. **Write the config.** Copy `deploy/armourer.toml.example` to `/etc/armourer/armourer.toml`
+   and edit it. The two things you must set are `base_url` (the https address your proxy
+   serves) and `rcon_password` (copied from your game server's env file).
+2. **Make the first account.** There is a chicken-and-egg problem: the web page needs an
+   admin, and the first admin has to be made on the command line.
+
+   ```sh
+   sudo arm user add yourname --admin
+   ```
+3. **Run it.**
+
+   ```sh
+   sudo arm serve
+   ```
+
+   It listens on `127.0.0.1:9090` and expects something else (Caddy) to terminate HTTPS in
+   front of it. `deploy/armourer.service` is the systemd unit for that.
+
+Without a config it will tell you what is missing in a sentence rather than a stack trace.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `arm serve` | Run the web server (this is what systemd runs) |
+| `arm status` | Print what the dashboard says; `--json` for scripts |
+| `arm invite [--days N]` | Print a one-time invite code for a new player |
+| `arm user add <name> [--admin]` | Make an account, prompting for the password twice |
+| `arm user passwd <name>` | Set someone's password and sign their other browsers out |
+| `arm user list` | List accounts |
+| `arm migrate` | Apply pending database changes (every command does this anyway) |
+
+`arm -c /path/to/armourer.toml <command>` points it somewhere else than
+`/etc/armourer/armourer.toml`.
+
+## How it keeps you safe
+
+- **It is not root.** Server control goes through one `sudo` rule that allows exactly
+  `systemctl start|stop|restart|is-active|show csgo` and nothing else. See
+  `deploy/sudoers-armourer`.
+- **Nothing user-typed becomes a shell command.** Every external call is an argument list,
+  so there is no string to inject into.
+- **Loopback only.** It binds `127.0.0.1`. The public address belongs to your proxy, which
+  has the real certificate.
+- **Cookies are `HttpOnly`, `SameSite=Lax` and `Secure`** (unless you deliberately run plain
+  HTTP, which it warns you about on every start).
+- **Secrets stay out of logs.** The rcon password, session tokens, invite codes and the
+  Discord webhook URL are never printed. Invite codes and session tokens are only ever
+  stored as hashes, so a stolen database cannot be used to sign in or register.
+- **Password guessing is slowed down.** Five wrong tries from one address in fifteen minutes
+  and that address waits.
+
+## Tests
+
+```sh
+cargo test              # everything
+cargo clippy --all-targets -- -D warnings
+```
+
+The tests never need root, a game server, or the internet: `sudo` and `systemctl` are
+replaced by small fakes in `tests/fake-bin`, Discord is a local fake server, and the
+database is a fresh in-memory SQLite for each test.
+
+## How the code is laid out
+
+| Path | What lives there |
+| --- | --- |
+| `src/main.rs` | the `arm` command line |
+| `src/config.rs` | the config file and its complaints |
+| `src/db.rs`, `src/db/ids.rs` | SQLite, migrations, ids and hashes |
+| `src/auth/` | passwords, invites, users, sessions |
+| `src/game/` | everything that touches the game server or the machine: a2s status, rcon, `/proc`, `systemctl`, the log, the poller |
+| `src/web/` | the pages, the router, who-is-this-request middleware |
+| `templates/`, `static/` | the HTML and the one CSS file |
+| `migrations/` | the schema, in order |
+| `docs/plans/` | the design and the build plan, including why things are the way they are |

@@ -1,0 +1,20 @@
+# /etc/sudoers.d/armourer
+#
+# The only way armourer changes anything outside its own files. Five verbs, one unit, no
+# wildcards, no shell. Install with:
+#
+#   sudo install -m 0440 -o root -g root deploy/sudoers.d-armourer /etc/sudoers.d/armourer
+#   sudo visudo -c          # always check before you walk away
+#
+# armourer runs these as `sudo -n systemctl <verb> csgo`, so a password prompt would hang
+# the web request instead of failing it — hence NOPASSWD.
+
+Defaults!/usr/bin/systemctl !requiretty
+
+Cmnd_Alias ARMOURER_CSGO = /usr/bin/systemctl start csgo, \
+                           /usr/bin/systemctl stop csgo, \
+                           /usr/bin/systemctl restart csgo, \
+                           /usr/bin/systemctl is-active csgo, \
+                           /usr/bin/systemctl show csgo
+
+armourer ALL=(root) NOPASSWD: ARMOURER_CSGO

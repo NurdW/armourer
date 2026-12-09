@@ -33,7 +33,7 @@
             <button type="submit" class="warn small">Kick</button>
           </form>
           <form method="post" action="/players" class="inline"
-                onsubmit="return confirm('Ban {{ id }}? That lasts until an admin unban them.');">
+                data-confirm="Ban {{ id }}? That lasts until an admin un-bans them.">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="steamid" value="{{ id }}">
             <input type="hidden" name="action" value="ban">

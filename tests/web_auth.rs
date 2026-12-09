@@ -361,6 +361,15 @@ async fn static_files_are_served_and_unknown_ones_are_not() {
     let css = server.get("/static/app.css").await;
     css.assert_status_ok();
     assert!(css.text().contains("body"));
+    // The log page's script has to be a real file: a strict Content-Security-Policy
+    // (`script-src 'self'`) blocks inline scripts, and the log page is the reason.
+    let js = server.get("/static/log-tail.js").await;
+    js.assert_status_ok();
+    assert!(js.text().contains("EventSource"));
+    // Confirmations are a file too, for the same reason.
+    let js = server.get("/static/confirm.js").await;
+    js.assert_status_ok();
+    assert!(js.text().contains("data-confirm"));
     server
         .get("/static/nope.css")
         .await
