@@ -61,7 +61,16 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
 - **Workshop maps.** Staging refuses them and says so out loud: how a legacy CS:GO server
   takes a Workshop item is still unproven (spike S1 in the plan), and guessing would install
   the wrong files on a live server. Map zips and browser uploads work.
-- The in-game admin list page (editing SourceMod's `admins.cfg`).
+- **Editing the map rotation.** The rotation is read from `csgo/cfg/maplist.cfg` and shown on
+  the Installed page, but not written: the container regenerates that file from its own settings
+  on every start, so a change made here would vanish at the next restart and the button would be
+  a lie. The fix is on the container side (Milestone 12 in the plan) — a host-provided
+  `config/maprotation.cfg` that wins over the env var.
+- **The same caveat for the in-game admin list.** `/admins` writes SourceMod's `admins.cfg` and
+  tells SourceMod to reload, but a container that sets `CSGO_ADMINS` rewrites that file at
+  startup. The page says so on every view rather than letting you find out at 1am.
+- **Nothing reaches the game server without a restart except `sm_rehash`.** There is no
+  live-reload of maps or plugins, because Source does not really support it.
 
 ## Getting it running
 
