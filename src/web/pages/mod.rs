@@ -2,6 +2,7 @@
 
 pub mod apply;
 pub mod auth;
+pub mod backups;
 pub mod dashboard;
 pub mod logs;
 pub mod players;

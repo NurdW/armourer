@@ -28,6 +28,10 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
   not their names.
 - **Apply and roll back** — back up, copy in, restart, wait for the server to answer again.
   If it does not answer, the backup goes straight back. One button undoes an apply.
+- **Backups page** — every backup taken, what it was for, and a button to put one back.
+- **`arm doctor`** — fourteen checks that say what is wrong with an install and how to fix it.
+- **Installer** — `deploy/install.sh` sets up the account, the sudoers rule, the config and
+  the systemd unit, then runs the doctor. `--dry-run` shows every step first.
 - **Discord** — one line per event (server down, back up, someone restarted it, a new
   account, a request applied or rolled back) into a channel you pick.
 
@@ -36,7 +40,6 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
 - **Workshop maps.** Staging refuses them and says so out loud: how a legacy CS:GO server
   takes a Workshop item is still unproven (spike S1 in the plan), and guessing would install
   the wrong files on a live server. Map zips and browser uploads work.
-- **`arm doctor`** and the installer script for a friend's machine.
 - The in-game admin list page (editing SourceMod's `admins.cfg`).
 
 ## Getting it running

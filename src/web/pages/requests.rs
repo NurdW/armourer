@@ -58,6 +58,15 @@ struct DetailPage {
     can_fetch: bool,
     can_apply: bool,
     can_rollback: bool,
+    /// What is sitting in the staging folder waiting to be applied.
+    staged: Vec<StagedRow>,
+}
+
+/// One staged file, as the detail page shows it.
+pub struct StagedRow {
+    pub relpath: String,
+    pub size_kb: u64,
+    pub sha_short: String,
 }
 
 #[derive(Deserialize)]
@@ -284,6 +293,15 @@ fn build(
             && request.source_url.is_some()
             && !matches!(request.kind, crate::mods::requests::Kind::MapUpload),
         can_apply: is_admin && matches!(request.status, Status::Staged),
+        staged: crate::mods::apply::staged_files(&state.db, request.id)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|file| StagedRow {
+                relpath: file.target_relpath,
+                size_kb: file.size_bytes / 1024,
+                sha_short: file.sha256.chars().take(12).collect(),
+            })
+            .collect(),
         can_rollback: is_admin
             && matches!(request.status, Status::Applied)
             && crate::mods::apply::for_request(&state.db, request.id)

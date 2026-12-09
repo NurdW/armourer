@@ -179,6 +179,51 @@ pub fn for_request(db: &Db, request_id: i64) -> Result<Vec<Backup>> {
     Ok(rows.collect::<std::result::Result<Vec<_>, rusqlite::Error>>()?)
 }
 
+/// One backup by id, for the page that lists them.
+pub fn by_id(db: &Db, id: i64) -> Result<Option<Backup>> {
+    let conn = db.conn.lock().expect("db lock poisoned");
+    let mut stmt = conn
+        .prepare("SELECT id,request_id,path,created_at,restored_at FROM backups WHERE id = ?1")?;
+    let mut rows = stmt.query_map([id], |row| {
+        Ok(Backup {
+            id: row.get(0)?,
+            request_id: row.get(1)?,
+            path: PathBuf::from(row.get::<_, String>(2)?),
+            created_at: row.get(3)?,
+            restored_at: row.get(4)?,
+        })
+    })?;
+    match rows.next() {
+        Some(row) => Ok(Some(row?)),
+        None => Ok(None),
+    }
+}
+
+/// Every backup, newest first, with the request it belongs to if any. The page that lists
+/// them is where an admin goes after "the map is wrong but I don't remember which request".
+pub fn recent(db: &Db, limit: i64) -> Result<Vec<(Backup, String)>> {
+    let conn = db.conn.lock().expect("db lock poisoned");
+    let mut stmt = conn.prepare(
+        "SELECT b.id,b.request_id,b.path,b.created_at,b.restored_at,b.label,
+                    COALESCE(r.title,'(no request)')
+             FROM backups b LEFT JOIN requests r ON r.id = b.request_id
+             ORDER BY b.id DESC LIMIT ?1",
+    )?;
+    let rows = stmt.query_map([limit], |row| {
+        Ok((
+            Backup {
+                id: row.get(0)?,
+                request_id: row.get(1)?,
+                path: PathBuf::from(row.get::<_, String>(2)?),
+                created_at: row.get(3)?,
+                restored_at: row.get(4)?,
+            },
+            row.get(6)?,
+        ))
+    })?;
+    Ok(rows.collect::<std::result::Result<Vec<_>, rusqlite::Error>>()?)
+}
+
 /// The staged files waiting for a request, as the apply step needs them.
 pub fn staged_files(db: &Db, request_id: i64) -> Result<Vec<StagedFile>> {
     let conn = db.conn.lock().expect("db lock poisoned");

@@ -86,6 +86,8 @@ pub fn router(state: AppState) -> Router {
             "/players",
             get(pages::players::page).post(pages::players::action),
         )
+        .route("/backups", get(pages::backups::page))
+        .route("/backups/{id}/restore", post(pages::backups::restore))
         .route("/users", get(pages::users::page))
         .route("/users/invite", post(pages::users::invite))
         .route("/users/password", post(pages::users::password))

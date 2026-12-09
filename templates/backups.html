@@ -1,0 +1,47 @@
+{% extends "layout.html" %}
+{% block title %}Backups — Armourer{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Backups</h1>
+  {% if rows.is_empty() %}
+  <p class="muted">Nothing has been applied to the server yet, so there is nothing backed up.</p>
+  {% else %}
+  <table>
+    <thead>
+      <tr><th>#</th><th>For</th><th>Taken</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="mono">{{ row.id }}</td>
+        <td>
+          {% match row.request_id %}
+          {% when Some with (rid) %}
+          <a href="/requests/{{ rid }}">{{ row.what }}</a>
+          {% when None %}
+          {{ row.what }}
+          {% endmatch %}
+        </td>
+        <td class="mono muted">{{ row.created_at }}</td>
+        <td>{% if row.restored %}<span class="pill">put back</span>{% else %}<span class="pill good">on the server</span>{% endif %}</td>
+        <td>
+          {% if !row.restored %}
+          <form method="post" action="/backups/{{ row.id }}/restore" class="inline"
+                data-confirm="Put backup #{{ row.id }} back and restart the server?">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="small bad">Put this back</button>
+          </form>
+          {% else %}
+          <span class="muted small">already used</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <p class="muted">A backup is taken automatically just before every apply. Putting one back
+    copies the saved files over the current ones and restarts the server; files that an apply
+    added are deleted, because they were not there before.</p>
+</section>
+{% endblock %}

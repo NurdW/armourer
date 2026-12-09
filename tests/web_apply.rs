@@ -358,6 +358,84 @@ async fn a_file_that_changed_after_staging_is_not_installed() {
 }
 
 #[tokio::test]
+async fn the_backups_page_lists_what_was_taken_and_can_put_it_back() {
+    let test = setup().await;
+    let id = staged_request(&test, "de_listed", None);
+    let cache = test.state.cache.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        cache.store(status_up(), vec![]).await;
+    });
+    post(&test, &format!("/requests/{id}/apply")).await;
+
+    let page = test
+        .server
+        .get("/backups")
+        .add_header("cookie", format!("armourer_session={}", test.session))
+        .await;
+    page.assert_status_ok();
+    assert!(
+        page.text().contains("de_listed"),
+        "the backup says what it was for"
+    );
+
+    let backup_id = apply::for_request(&test.state.db, id).unwrap()[0].id;
+    let response = test
+        .server
+        .post(&format!("/backups/{backup_id}/restore"))
+        .add_header("cookie", format!("armourer_session={}", test.session))
+        .form(&[("csrf", test.csrf.as_str())])
+        .await;
+    response.assert_status_ok();
+    assert!(
+        response.text().contains("restored"),
+        "it says what happened"
+    );
+    assert!(
+        !test.game.join("csgo/maps/de_listed.bsp").exists(),
+        "putting the backup back removed the map"
+    );
+
+    // The same backup twice is a mistake, not a second undo.
+    let again = test
+        .server
+        .post(&format!("/backups/{backup_id}/restore"))
+        .add_header("cookie", format!("armourer_session={}", test.session))
+        .form(&[("csrf", test.csrf.as_str())])
+        .await;
+    assert_eq!(
+        again.status_code(),
+        StatusCode::BAD_REQUEST,
+        "a used backup is refused"
+    );
+}
+
+#[tokio::test]
+async fn a_player_cannot_see_the_backups_page() {
+    let test = setup().await;
+    let page = test.server.get("/login").await;
+    let token = csrf_token(&page.text());
+    let csrf = cookie(&page, "armourer_csrf").unwrap();
+    let signed_in = test
+        .server
+        .post("/login")
+        .add_header("cookie", format!("armourer_csrf={csrf}"))
+        .form(&[
+            ("csrf", token.as_str()),
+            ("next", "/backups"),
+            ("username", "timmy"),
+            ("password", PW),
+        ])
+        .await;
+    let session = cookie(&signed_in, "armourer_session").unwrap();
+    test.server
+        .get("/backups")
+        .add_header("cookie", format!("armourer_session={session}"))
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
 async fn only_a_staged_request_can_be_applied() {
     let test = setup().await;
     let boss = users::by_username(&test.state.db, "boss").unwrap().unwrap();

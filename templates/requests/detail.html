@@ -65,6 +65,25 @@
   </div>
   {% endif %}
 
+  {% if !staged.is_empty() %}
+  <div class="card-sub">
+    <h2>Waiting to be applied ({{ staged.len() }})</h2>
+    <table>
+      <thead><tr><th>Goes to</th><th>Size</th><th>sha256 (first 12)</th></tr></thead>
+      <tbody>
+        {% for file in staged %}
+        <tr>
+          <td class="mono">{{ file.relpath }}</td>
+          <td class="mono">{{ file.size_kb }} KB</td>
+          <td class="mono muted">{{ file.sha_short }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted">These are copies. The game folder still has whatever it had.</p>
+  </div>
+  {% endif %}
+
   {% if can_apply %}
   <div class="admin-box">
     <h2>Put it on the server</h2>

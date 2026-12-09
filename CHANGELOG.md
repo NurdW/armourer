@@ -25,13 +25,35 @@ The request half: players ask, admins decide, and the server gets the map — wi
 - **Roll back** — one button, per request, for the backup that request took.
 - `game_dir` and `apply_verify_secs` in the config; `backups` now records which request a
   backup belongs to and whether it has been used.
+- **Backups page** — every backup, what it was for, and a button to put it back. A backup
+  that has already been used cannot be used twice.
+- The request page now lists the files waiting to be applied, with where each one goes, its
+  size and the hash it was checked against.
 - Discord events `request.new`, `request.approved`, `request.rejected`, `request.applied`,
   `request.rolled-back`.
+- **`arm doctor`** — fourteen checks that answer "is this install actually wired up?": the
+  folders are writable, the database migrated, the sudoers rule works, the journal is
+  readable, the rcon password still matches the game server's, A2S and rcon answer, the disk
+  has room, the TLS key is not world-readable, SELinux has not refused anything in the last
+  hour, and the public HTTPS path actually reaches armourer and arrives marked `https`. Each
+  failure names the fix. Exit code 1 if anything failed.
+- **`deploy/install.sh` and `deploy/uninstall.sh`** — the friend's install: makes the
+  `armourer` account, joins it to the group that really owns the game folder (detected, not
+  hardcoded), writes the sudoers rule through `visudo -cf`, copies the rcon password out of
+  the game server's env file, installs the unit, and finishes by running `arm doctor`.
+  `--resync` redoes only the password copy after a rotation; `--dry-run` prints everything and
+  changes nothing; it will not touch his Caddyfile, only print the block to paste.
+- armourer now sends its own `Content-Security-Policy`, `X-Content-Type-Options`,
+  `X-Frame-Options` and `Referrer-Policy` headers instead of relying on the proxy to add them.
+- `/healthz`, a page with no session that says what protocol armourer thinks a request arrived
+  over — the only way to catch a proxy that is not forwarding `X-Forwarded-Proto`.
 
 ### Not here yet
 
 - Workshop maps: staging refuses them and says so, until spike S1 settles how a legacy CS:GO
   server takes a Workshop item.
+- The built-in HTTPS fallback (`[tls]` is read and checked but not served); Caddy is the
+  supported way to get a certificate.
 
 ## v0.1.0 — 2026-12-09 (Release 1)
 
