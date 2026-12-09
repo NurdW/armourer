@@ -97,5 +97,9 @@ pub fn tickrate_from_value(value: &str) -> Option<u32> {
         return None;
     }
     let ticks = (1.0 / interval).round();
-    (ticks > 0.0 && ticks < 1000.0).then(|| ticks as u32)
+    if ticks > 0.0 && ticks < 1000.0 {
+        Some(ticks as u32)
+    } else {
+        None
+    }
 }
