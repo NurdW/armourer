@@ -1,5 +1,6 @@
 //! The pages. One module per page, each with its template next to it in `templates/`.
 
+pub mod admins;
 pub mod apply;
 pub mod auth;
 pub mod backups;

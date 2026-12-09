@@ -12,4 +12,5 @@ pub mod requests;
 pub mod safepath;
 pub mod settings;
 pub mod snapshot;
+pub mod sourcemod_admins;
 pub mod stage;

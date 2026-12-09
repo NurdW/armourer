@@ -35,6 +35,10 @@ It is one Rust binary. No Node, no npm, no JavaScript build, no database server.
   the maps the rotation plays, and which request each one came from. Read-only: the rotation
   file is rewritten by the container on every start, so editing it from here would be a button
   that quietly does nothing.
+- **In-game admins page** — SourceMod's `admins.cfg`, edited from the browser and shown as the
+  exact file before it is written. Separate from armourer accounts on purpose: a website login
+  is not a game privilege. It refuses to remove the last admin, and says so if SourceMod could
+  not be told to reload.
 - **Settings page** — five server settings you may change (name, slots, map group, game type,
   game mode), written into the one file the container is built to append. Everything else is
   shown read-only, and secrets are reported as `set` or `not set` — never as characters of the

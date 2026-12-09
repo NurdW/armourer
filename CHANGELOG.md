@@ -68,6 +68,12 @@ The request half: players ask, admins decide, and the server gets the map — wi
   newest backup now needs a tick-box, because that one is the last way back. `arm backup
   --unpack <id> --into <folder>` unpacks a snapshot somewhere you choose — never over the live
   game folder, because that is a decision for a person at a keyboard.
+- **In-game admin list page.** SourceMod's `admins.cfg` edited from the browser: add by SteamID
+  (shape-checked, because a typo is a silent "not an admin"), remove, flags, and the exact file
+  it will write shown before it writes. It refuses to remove the last admin, keeps the comments
+  people write next to entries, and after writing runs `sm_rehash admins.cfg` — saying plainly
+  "takes effect on the next restart" when it could not reach the server. The page also says out
+  loud that a container which sets `CSGO_ADMINS` rewrites this file at startup.
 - **Settings page.** Five cvars an admin may change from a browser — server name, player slots,
   map group, game type, game mode — written into `config/server.custom.cfg`, the file the
   container already copies in and execs last, so they survive a restart. Values are validated

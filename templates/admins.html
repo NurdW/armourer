@@ -1,0 +1,74 @@
+{% extends "layout.html" %}
+{% block title %}In-game admins — Armourer{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>In-game admins</h1>
+  <p class="muted">This is SourceMod's list, kept apart from armourer accounts on purpose:
+    having a login here does not make you an admin in the game, and vice versa.</p>
+  <p class="muted">{{ warning }}</p>
+
+  {% if entries.is_empty() %}
+  <p class="muted">Nobody is an in-game admin yet.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>SteamID</th><th>Name</th><th>Flags</th><th></th></tr></thead>
+    <tbody>
+      {% for entry in entries %}
+      <tr>
+        <td class="mono">{{ entry.steam_id }}</td>
+        <td>{{ entry.name }}</td>
+        <td class="mono">{{ entry.flags }}</td>
+        <td>
+          <form method="post" action="/admins/remove" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="steam_id" value="{{ entry.steam_id }}">
+            <button type="submit" class="small bad">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+{% match pending %}
+{% when Some with (change) %}
+<section class="card">
+  <h2>Confirm</h2>
+  <p>This is exactly what will be written to
+    <span class="mono">{{ file }}</span>:</p>
+  <pre class="file">{{ preview }}</pre>
+  <form method="post" action="/admins/{{ change.action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="confirm" value="1">
+    <input type="hidden" name="steam_id" value="{{ change.steam_id }}">
+    <input type="hidden" name="name" value="{{ change.name }}">
+    <input type="hidden" name="flags" value="{{ change.flags }}">
+    <button type="submit" class="bad">Write it</button>
+    <a class="button" href="/admins">Cancel</a>
+  </form>
+</section>
+{% when None %}
+{% endmatch %}
+
+<section class="card">
+  <h2>Add someone</h2>
+  <form method="post" action="/admins/add">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>SteamID
+      <input name="steam_id" placeholder="STEAM_0:1:1234567" required>
+      <span class="muted small">Found on their Steam profile page, or with <span class="mono">status</span> in the server console.</span>
+    </label>
+    <label>Name
+      <input name="name" placeholder="Timmy">
+      <span class="muted small">Only for whoever reads the file later.</span>
+    </label>
+    <label>Flags
+      <input name="flags" value="z" required>
+      <span class="muted small"><span class="mono">z</span> is everything; <span class="mono">abc</span> picks a few.</span>
+    </label>
+    <button type="submit">Show me the file</button>
+  </form>
+</section>
+{% endblock %}
